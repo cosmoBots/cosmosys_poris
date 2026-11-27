@@ -1,6 +1,8 @@
 <%= stylesheet_link_tag 'poris_viewer/style.css', plugin: 'cosmosys_poris' %>
 <%= stylesheet_link_tag 'poris_project.css', plugin: 'cosmosys_poris' %>
-<p><%= link_to l(:label_cosmosys_poris_edit_draft), project_poris_draft_path(@project, issue_id: @issue&.id) %></p>
+<% if @issue.nil? || @issue.cosmosys_poris_draft_source(User.current) %>
+  <p><%= link_to l(:label_cosmosys_poris_edit_draft), project_poris_draft_path(@project, issue_id: @issue&.id) %></p>
+<% end %>
 
 <% if @issue %>
   <nav class="poris-view-scopes" aria-label="<%= l(:label_cosmosys_poris_view_scopes) %>">

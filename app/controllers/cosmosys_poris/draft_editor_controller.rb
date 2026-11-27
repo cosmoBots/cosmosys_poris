@@ -12,12 +12,15 @@ module CosmosysPoris
       draft = if params[:start] == 'blank'
                 DraftEditor.new(@project, DraftEditor.blank(@project))
               else
-                scope = @issue ? 'node_and_descendants' : 'project'
-                selection = Cosmosys::ModelYamlSelection.call(@issue || @project, scope: scope, user: User.current)
-                if selection.root_entries.empty?
+                from_leaf = @draft_source && @draft_source != @issue
+                scope = from_leaf ? 'node' : (@issue ? 'node_and_descendants' : 'project')
+                selection = Cosmosys::ModelYamlSelection.call(@draft_source || @project, scope: scope, user: User.current)
+                entries = selection.root_entries
+                entries = [container_entry(entries, @draft_source.id)] if from_leaf
+                if entries.empty?
                   DraftEditor.new(@project, DraftEditor.blank(@project))
                 else
-                  yaml = Cosmosys::ModelYamlCapture.call(entries: selection.root_entries,
+                  yaml = Cosmosys::ModelYamlCapture.call(entries: entries,
                     relations: selection.relations, profile: 'poris', focus: @issue)
                   DraftEditor.from_capture(@project, yaml)
                 end
@@ -40,12 +43,27 @@ module CosmosysPoris
 
     private
 
+    def container_entry(entries, id)
+      candidates = entries.dup
+      until candidates.empty?
+        entry = candidates.pop
+        return entry if entry.fetch(:issue).id == id
+
+        candidates.concat(entry.fetch(:children))
+      end
+      raise DraftEditor::Invalid, 'El contenedor inmediato no está disponible en la selección.'
+    end
+
     def load_source
       response.headers['Cache-Control'] = 'private, no-store'
       raise ActiveRecord::RecordNotFound unless @project.csys_project_profile == 'poris'
       raise Unauthorized unless User.current.allowed_to?(:view_issues, @project)
 
-      @issue = @project.issues.visible(User.current).find(params[:issue_id]) if params[:issue_id].present?
+      return if params[:issue_id].blank?
+
+      @issue = @project.issues.visible(User.current).find(params[:issue_id])
+      @draft_source = @issue.cosmosys_poris_draft_source(User.current)
+      raise ActiveRecord::RecordNotFound unless @draft_source
     end
   end
 end

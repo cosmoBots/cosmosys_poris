@@ -3,7 +3,7 @@
     <h3><%= l(:label_cosmosys_poris_metadata) %></h3>
     <% if issue.project.csys_project_profile == 'poris' &&
           User.current.allowed_to?(:view_poris_model, issue.project) &&
-          User.current.allowed_to?(:view_issues, issue.project) %>
+          User.current.allowed_to?(:view_issues, issue.project) && issue.cosmosys_poris_draft_source(User.current) %>
       <p><%= link_to l(:label_cosmosys_poris_edit_draft),
                     project_poris_draft_path(issue.project, issue_id: issue.id), class: 'icon icon-edit poris-draft-link' %></p>
     <% end %>

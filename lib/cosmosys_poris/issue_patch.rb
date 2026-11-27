@@ -29,6 +29,16 @@ module CosmosysPoris
       cosmosys_item_kind_key == 'poris_value'
     end
 
+    def cosmosys_poris_draft_source(user = User.current)
+      return self unless %w[poris_mode poris_value poris_cmd].include?(cosmosys_item_kind_key)
+
+      container = parent
+      return unless container && %w[poris_sys poris_param].include?(container.cosmosys_item_kind_key)
+      return unless container.visible?(user) && user.allowed_to?(:view_poris_model, container.project)
+
+      container
+    end
+
     def cosmosys_diagram_node_margin(_kind = 'hierarchy')
       return '0.06,0.04' if cosmosys_item_kind_key == 'poris_mode'
 
