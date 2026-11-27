@@ -13,8 +13,7 @@ module CosmosysPoris
       @selector = ModelSelector.new(project, user: user, scope: SCOPES.include?(scope.to_s) ? scope.to_s : 'project', issue: issue)
     end
 
-    def render
-      selection = @selector.select
+    def render(selection: @selector.select)
       @option_destination_ids = selection.option_destination_ids
       @focused_container_destinations = selection.focused_container_destinations
       @focused_container_modes = selection.focused_container_modes

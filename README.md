@@ -36,6 +36,11 @@ Version **0.2.11** (experimental).
 The PORIS project and issue panels pass model data directly to PORIS Viewer.
 External clients can still retrieve the model through the XML API.
 
+Open **Editar borrador PORIS** from a project or issue viewer to draft a
+model with console commands. It starts from the current selection or a blank
+canvas. The editor previews the draft in the diagram and PORIS Viewer and
+exports it as YAML.
+
 New PORIS projects default to time tracking, calendars, news, forums,
 Gantt and files being disabled. They can be enabled explicitly;
 existing projects retain their module choices.

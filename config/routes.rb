@@ -4,6 +4,11 @@ get 'projects/:project_id/poris',
 get 'projects/:project_id/poris/model',
     to: 'cosmosys_poris/viewer#model',
     as: 'project_poris_model'
+get 'projects/:project_id/poris/draft',
+    to: 'cosmosys_poris/draft_editor#show',
+    as: 'project_poris_draft'
+post 'projects/:project_id/poris/draft',
+     to: 'cosmosys_poris/draft_editor#command'
 get 'projects/:project_id/poris/panel',
     to: 'cosmosys_poris/viewer#panel',
     as: 'project_poris_panel'

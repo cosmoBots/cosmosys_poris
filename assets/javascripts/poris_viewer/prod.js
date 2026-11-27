@@ -17346,6 +17346,10 @@ const XT = {
       type: Object,
       default: null
     },
+    simulation: {
+      type: Boolean,
+      default: !1
+    },
     compact: {
       type: Boolean,
       default: !1
@@ -17365,7 +17369,7 @@ const XT = {
   },
   emits: ["committed"],
   setup(e, { emit: t }) {
-    const n = xi(), r = oe(() => n.isLoading), a = oe(() => n.rootSubsystem), s = /* @__PURE__ */ se(!1), o = /* @__PURE__ */ se(""), l = /* @__PURE__ */ se(""), i = /* @__PURE__ */ se(!1), c = WT(), u = oe(() => !!h.commitUrl || c), d = "", p = /* @__PURE__ */ se([]), y = oe(
+    const n = xi(), r = oe(() => n.isLoading), a = oe(() => n.rootSubsystem), s = /* @__PURE__ */ se(!1), o = /* @__PURE__ */ se(""), l = /* @__PURE__ */ se(""), i = /* @__PURE__ */ se(!1), c = oe(() => !h.simulation && WT()), u = oe(() => !h.simulation && (!!h.commitUrl || c.value)), d = "", p = /* @__PURE__ */ se([]), y = oe(
       () => p.value.filter((M) => M.visible)
     );
     let w = null;
@@ -17395,7 +17399,7 @@ const XT = {
       };
     }
     async function b() {
-      if (c)
+      if (c.value)
         try {
           const M = await KT();
           p.value = (M == null ? void 0 : M.monitors) || [];
@@ -17416,6 +17420,7 @@ const XT = {
       }
     }
     async function U() {
+      if (!u.value) return;
       const M = await W(
         () => Dc(m(), { url: h.commitUrl, csrfToken: h.csrfToken }),
         "Commit applied to the PORIS runtime"
@@ -17423,11 +17428,15 @@ const XT = {
       M != null && M.state && (n.applyRuntimeState(M.state), k("committed", M));
     }
     function A(M) {
-      W(() => zT(M), `${M} executed`);
+      c.value && W(() => zT(M), `${M} executed`);
     }
     async function R({ systemId: M, systemName: X, commandId: F, commandName: x }) {
       var V;
-      if (i.value = !1, h.commitUrl) {
+      if (i.value = !1, h.simulation) {
+        l.value = `Simulated: ${X}.${x}`;
+        return;
+      }
+      if (h.commitUrl) {
         const v = await W(
           () => Dc(
             {
@@ -17463,7 +17472,7 @@ const XT = {
       },
       { immediate: !0 }
     ), _t(() => {
-      b(), c && (w = window.setInterval(b, 1e3));
+      b(), c.value && (w = window.setInterval(b, 1e3));
     }), bo(() => {
       w && window.clearInterval(w);
     }), (M, X) => (Y(), Z("div", {
@@ -17488,14 +17497,14 @@ const XT = {
           system: a.value,
           onCommandLaunched: R
         }, null, 8, ["system"]),
-        u.value || E(c) ? (Y(), Z("div", tS, [
+        u.value || c.value ? (Y(), Z("div", tS, [
           u.value ? (Y(), Z("button", {
             key: 0,
             type: "button",
             disabled: s.value,
             onClick: U
           }, Fe(h.commitUrl ? "Commit" : "Commit changes"), 9, nS)) : ae("", !0),
-          E(c) ? (Y(), Z("button", {
+          c.value ? (Y(), Z("button", {
             key: 1,
             type: "button",
             disabled: s.value,
@@ -17516,7 +17525,7 @@ const XT = {
       ])) : ae("", !0)
     ], 34));
   }
-}, lS = /* @__PURE__ */ Mo(oS, [["__scopeId", "data-v-06f0c7e0"]]);
+}, lS = /* @__PURE__ */ Mo(oS, [["__scopeId", "data-v-8014d044"]]);
 function MS(e, t, n = {}) {
   const {
     debug: r = !1,
@@ -17526,20 +17535,22 @@ function MS(e, t, n = {}) {
     initialState: l = [],
     modelXml: i = "",
     modelData: c = null,
-    onCommit: u
+    simulation: u = !1,
+    onCommit: d
   } = n;
   ow(r);
-  const p = Oy(lS, {
+  const y = Oy(lS, {
     modelPath: e,
     modelXml: i,
     modelData: c,
+    simulation: u,
     compact: a,
     commitUrl: s,
     csrfToken: o,
     initialState: l,
-    onCommitted: u
+    onCommitted: d
   });
-  return p.use(My()), p.mount(t), p;
+  return y.use(My()), y.mount(t), y;
 }
 export {
   MS as createPorisViewerPanel
