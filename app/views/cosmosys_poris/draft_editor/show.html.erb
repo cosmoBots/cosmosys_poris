@@ -65,15 +65,20 @@
         </section>
         <details>
           <summary>Órdenes</summary>
-          <dl>
+          <dl class="poris-draft-help">
             <dt><code>select s1</code></dt><dd>Selecciona por alias, csid o título inequívoco.</dd>
             <dt><code>add m Modo de observación</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
             <dt><code>root Observatorio</code></dt><dd>Añade un sistema raíz.</dd>
-            <dt><code>rename Nuevo título</code> · <code>move s2</code> · <code>drop</code></dt><dd>Renombra, mueve o retira una hoja sin relaciones.</dd>
-            <dt><code>- p1</code> · <code>-&gt; v1 10</code> · <code>-&gt;&gt; i2</code></dt>
-            <dd>Relaciona, precede o bloquea desde el nodo seleccionado. La prioridad de precedencia es opcional. El bloqueo exige que ambos ítems sean de perfiles ajenos a PORIS.</dd>
+            <dt><code>rename Nuevo título</code></dt><dd>Cambia el título del nodo seleccionado.</dd>
+            <dt><code>move s2</code></dt><dd>Mueve el nodo seleccionado bajo s2.</dd>
+            <dt><code>drop</code></dt><dd>Retira el nodo seleccionado si no tiene hijos ni relaciones.</dd>
+            <dt><code>- p1</code></dt><dd>Relaciona el nodo seleccionado con p1.</dd>
+            <dt><code>-&gt; v1 10</code></dt><dd>Añade una precedencia desde el nodo seleccionado hasta v1. La prioridad 10 es opcional.</dd>
+            <dt><code>-&gt;&gt; i2</code></dt><dd>Hace que el nodo seleccionado bloquee a i2. Ambos ítems deben ser de perfiles ajenos a PORIS.</dd>
             <dt><code>unlink -&gt; v1</code></dt><dd>Retira esa relación saliente.</dd>
-            <dt><code>range -10 0 10</code> · <code>text Valor inicial</code> · <code>enum</code></dt><dd>Configura el valor seleccionado.</dd>
+            <dt><code>range -10 0 10</code></dt><dd>Configura el valor seleccionado con mínimo −10, valor inicial 0 y máximo 10.</dd>
+            <dt><code>text Valor inicial</code></dt><dd>Configura el valor seleccionado como texto con ese contenido inicial.</dd>
+            <dt><code>enum</code></dt><dd>Configura el valor seleccionado como enumerado.</dd>
           </dl>
         </details>
       </section>

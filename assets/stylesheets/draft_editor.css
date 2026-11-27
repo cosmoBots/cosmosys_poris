@@ -43,6 +43,7 @@
 .poris-draft-grid [data-draft-neighbors] ul { margin: .2rem 0; padding-left: 1.4rem; }
 .poris-draft-grid [data-draft-viewer] { max-height: 32rem; overflow: auto; }
 .poris-draft-grid [data-draft-command] + details { margin-top: .5rem; }
+.poris-draft-help dd { margin: .15rem 0 .75rem 1rem; }
 
 @media (max-width: 1050px) {
   .poris-draft-grid { grid-template-columns: minmax(0, 1fr); }
