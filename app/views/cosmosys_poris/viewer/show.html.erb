@@ -11,7 +11,8 @@
     <% end %>
   </nav>
   <div class="poris-project-viewer">
-    <div id="porisIssueViewer" data-model-url="<%= @model_url %>"></div>
+    <script type="application/json" id="porisIssueModel"><%= raw json_escape(@model_data.to_json) %></script>
+    <div id="porisIssueViewer"></div>
   </div>
 <% elsif @project_tab %>
   <%= call_hook(:view_cosmosys_poris_runtime, project: @project) %>
@@ -42,7 +43,7 @@
   <script type="module">
     import { createPorisViewerPanel } from '<%= asset_path('plugin_assets/cosmosys_poris/poris_viewer/prod.js') %>';
     const root = document.getElementById('porisIssueViewer');
-    if (root) createPorisViewerPanel(root.dataset.modelUrl, root);
+    if (root) createPorisViewerPanel('', root, { modelData: JSON.parse(document.getElementById('porisIssueModel').textContent) });
   </script>
 <% elsif @project_tab %>
   <script type="module">
@@ -53,7 +54,7 @@
       const root = container.querySelector('#porisViewer');
       if (!root) return;
       const { createPorisViewerPanel } = await import('<%= asset_path('plugin_assets/cosmosys_poris/poris_viewer/prod.js') %>');
-      const modelXml = JSON.parse(container.querySelector('.poris-project-model-xml')?.textContent || '""');
+      const modelData = JSON.parse(container.querySelector('.poris-project-model-data')?.textContent || 'null');
       const initialState = JSON.parse(container.querySelector('.poris-runtime-initial-state')?.textContent || '[]');
       const runtimePanel = container.querySelector('#porisRuntimeState');
       const renderRuntimeResult = (result) => {
@@ -85,7 +86,7 @@
       createPorisViewerPanel('', root, {
         commitUrl: root.dataset.commitUrl,
         csrfToken: root.dataset.csrfToken,
-        modelXml,
+        modelData,
         initialState,
         onCommit: renderRuntimeResult
       });

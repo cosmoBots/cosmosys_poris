@@ -9,10 +9,10 @@
     var requestId = 0;
 
     function mount(target) {
-      var xml = JSON.parse(target.querySelector('.poris-sidebar-model-xml').textContent);
+      var modelData = JSON.parse(target.querySelector('.poris-sidebar-model-data').textContent);
       import(root.dataset.viewerModuleUrl).then(function(viewer) {
         if (!target.isConnected) return;
-        app = viewer.createPorisViewerPanel('', target.querySelector('.poris-sidebar-viewer'), { compact: true, modelXml: xml });
+        app = viewer.createPorisViewerPanel('', target.querySelector('.poris-sidebar-viewer'), { compact: true, modelData });
       }).catch(function() {
         error.textContent = 'No se pudo iniciar porisViewer.';
         error.hidden = false;

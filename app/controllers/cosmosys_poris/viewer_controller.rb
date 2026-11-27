@@ -9,7 +9,7 @@ module CosmosysPoris
     before_action :load_poris_view_context
 
     def show
-      @model_url = project_poris_model_path(@project, format: :xml, scope: @scope, issue_id: @issue&.id)
+      @model_data = ModelDefinition.new(@project, user: User.current, scope: @scope, issue: @issue).render if @issue
       return unless @scope == 'project' && @issue.nil?
 
       @project_tab = PROJECT_TABS.include?(params[:tab]) ? params[:tab] : 'configuration'
@@ -94,7 +94,7 @@ module CosmosysPoris
     def panel
       raise ActiveRecord::RecordNotFound unless @issue
 
-      @model_xml = ModelXmlExporter.new(@project, user: User.current, scope: @scope, issue: @issue).render
+      @model_data = ModelDefinition.new(@project, user: User.current, scope: @scope, issue: @issue).render
       response.headers['Cache-Control'] = 'private, no-store'
       render partial: 'cosmosys_poris/viewer/sidebar_panel'
     end
@@ -112,7 +112,7 @@ module CosmosysPoris
     def issue_sidebar
       raise ActiveRecord::RecordNotFound unless @issue && @project.csys_project_profile == 'poris'
 
-      @model_xml = ModelXmlExporter.new(@project, user: User.current, scope: 'node', issue: @issue).render
+      @model_data = ModelDefinition.new(@project, user: User.current, scope: 'node', issue: @issue).render
       @sidebar_scope_urls = %w[node project node_down].to_h do |scope|
         [scope, project_poris_panel_path(@project, format: :html, scope: scope, issue_id: @issue.id)]
       end
@@ -245,7 +245,7 @@ module CosmosysPoris
     def prepare_project_tab(tab)
       case tab
       when 'configuration'
-        @model_xml = ModelXmlExporter.new(@project, user: User.current, scope: 'project').render
+        @model_data = ModelDefinition.new(@project, user: User.current, scope: 'project').render
         @runtime_state = hydrated_runtime_state
         @runtime_commit_url = commit_project_poris_state_path(@project)
       when 'requirements', 'validation'
@@ -276,7 +276,7 @@ module CosmosysPoris
       raise ActiveRecord::RecordNotFound unless @project.csys_project_profile == 'poris'
 
       @scope = params[:scope].presence || (params[:issue_id].present? ? 'node' : 'project')
-      @scope = 'project' unless ModelXmlExporter::SCOPES.include?(@scope)
+      @scope = 'project' unless ModelDefinition::SCOPES.include?(@scope)
       return if @scope == 'project' && params[:issue_id].blank?
 
       @issue = Issue.visible(User.current)

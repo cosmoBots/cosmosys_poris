@@ -2,7 +2,7 @@
   <% scope_panel_urls = %w[node project node_down].to_h do |scope|
        [scope, project_poris_panel_path(@project, format: :html, scope: scope, issue_id: @issue.id)]
      end %>
-  <% initial_model_xml = CosmosysPoris::ModelXmlExporter.new(@project, user: User.current, scope: 'node', issue: @issue).render %>
+  <% initial_model_data = CosmosysPoris::ModelDefinition.new(@project, user: User.current, scope: 'node', issue: @issue).render %>
   <%= stylesheet_link_tag 'poris_viewer/style.css', plugin: 'cosmosys_poris' %>
   <div class="box poris-view-scopes">
     <h3><%= l(:label_cosmosys_poris_view_scopes) %></h3>
@@ -18,7 +18,7 @@
       <% end %>
     </ul>
     <div id="porisViewerSidebarPanel" class="poris-sidebar-viewer-panel">
-      <script type="application/json" class="poris-sidebar-model-xml"><%= raw json_escape(initial_model_xml.to_json) %></script>
+      <script type="application/json" class="poris-sidebar-model-data"><%= raw json_escape(initial_model_data.to_json) %></script>
       <div class="poris-sidebar-viewer"></div>
     </div>
     <div id="porisViewerSidebarError" role="status" hidden></div>
@@ -35,9 +35,9 @@
     let requestNumber = 0;
 
     function initializePanel(targetPanel) {
-      const modelXml = JSON.parse(targetPanel.querySelector('.poris-sidebar-model-xml').textContent);
+      const modelData = JSON.parse(targetPanel.querySelector('.poris-sidebar-model-data').textContent);
       const viewerRoot = targetPanel.querySelector('.poris-sidebar-viewer');
-      viewerApp = createPorisViewerPanel('', viewerRoot, { compact: true, modelXml });
+      viewerApp = createPorisViewerPanel('', viewerRoot, { compact: true, modelData });
     }
 
     async function loadScope(scope) {
