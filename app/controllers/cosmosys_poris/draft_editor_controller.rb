@@ -22,7 +22,17 @@ module CosmosysPoris
       counters = counters.permit(*DraftEditor::TYPES.keys).to_h if counters.respond_to?(:permit)
       counters = {} unless counters.is_a?(Hash)
       draft = DraftEditor.new(@project, params[:yaml], focus: params[:focus], counters: counters)
-      render json: draft.execute(params[:command])
+      result = draft.execute(params[:command]) do |key|
+        plan = change_plan(check_baseline: params[:baseline].present?)
+        pending = DraftChangeApplication.new(@project, User.current, plan).pending_drop(key)
+        if pending.any?
+          issue_id = pending.filter_map { |problem| problem[:issue_id] }.first
+          return render json: {error: pending.pluck(:message).join(' '),
+                               relations: pending.flat_map { |problem| Array(problem[:relations]) },
+                               issue_url: issue_id && issue_path(issue_id)}, status: :unprocessable_entity
+        end
+      end
+      render json: result
     rescue DraftEditor::Invalid, Timeout::Error => error
       render json: {error: error.message}, status: :unprocessable_entity
     end
@@ -89,9 +99,9 @@ module CosmosysPoris
       DraftEditor.from_capture(@project, yaml)
     end
 
-    def change_plan
+    def change_plan(check_baseline: true)
       baseline = current_draft.yaml
-      unless Digest::SHA256.hexdigest(baseline) == params[:baseline]
+      if check_baseline && Digest::SHA256.hexdigest(baseline) != params[:baseline]
         raise DraftEditor::Invalid, 'El modelo de partida ha cambiado. Guarda el YAML del borrador y recarga la selección.'
       end
 

@@ -83,6 +83,7 @@ module CosmosysPoris
         configure_value(verb, args)
       when 'drop'
         require_no_arguments(args)
+        yield @focus if block_given? && editable!['source_id']
         drop
       else
         raise Invalid, "Orden desconocida: #{verb}."

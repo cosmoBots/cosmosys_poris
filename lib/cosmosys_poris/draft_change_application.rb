@@ -26,18 +26,27 @@ module CosmosysPoris
       return [] if @plan.operations.empty?
       return ['Inicia sesión con permisos de edición para aplicar el programa.'] unless @user.logged?
 
-      actions = @plan.operations.group_by { |operation| operation.fetch(:action) }
-      retiring = Array(actions[:drop]).map { |operation| operation.fetch(:key) }.to_set
-      moving = Array(actions[:move]).map { |operation| operation.fetch(:key) }.to_set
-      unlinks = Array(actions[:unlink]).map { |operation| operation.fetch(:edge) }.to_set
-      detached = retiring | moving
-      @plan.operations.filter_map do |operation|
+      @plan.operations.flat_map do |operation|
         problem = operation_blocker(operation)
-        if problem.nil? && operation[:action] == :drop
-          problem = drop_blocker(@items.fetch(operation[:key]), detached, unlinks, @relations)
-        end
-        "#{operation.fetch(:line)} — #{problem}" if problem
+        messages = if problem
+                     [problem]
+                   elsif operation[:action] == :drop
+                     pending_drop(operation.fetch(:key), describe: false).pluck(:message)
+                   else
+                     []
+                   end
+        messages.map { |message| "#{operation.fetch(:line)} — #{message}" }
       end
+    end
+
+    def pending_drop(key, describe: true)
+      issue = @items[key]
+      return [] unless issue
+
+      actions = @plan.operations.group_by { |operation| operation.fetch(:action) }
+      detached = (Array(actions[:drop]) + Array(actions[:move])).pluck(:key).to_set
+      unlinks = Array(actions[:unlink]).pluck(:edge).to_set
+      drop_blockers(issue, detached, unlinks, @relations, describe: describe)
     end
 
     def apply!
@@ -110,16 +119,16 @@ module CosmosysPoris
       [relation.relation_type, from, to]
     end
 
-    def drop_blocker(issue, detached, unlinks, relations)
+    def drop_blockers(issue, detached, unlinks, relations, describe: false)
+      problems = []
       if Issue.where(parent_id: issue.id).pluck(:id).any? { |id| !detached.include?(@initial_keys_by_id[id]) }
-        return 'Quedan hijos sin mover o retirar de forma explícita.'
+        problems << {message: 'Quedan hijos sin mover o retirar de forma explícita.'}
       end
-      if relations.any? { |relation| incident?(relation, issue) && !unlinks.include?(edge_for(relation)) }
-        return 'Quedan relaciones sin retirar de forma explícita.'
-      end
+      remaining = relations.select { |relation| incident?(relation, issue) && !unlinks.include?(edge_for(relation)) }
+      problems << relation_blocker(issue, remaining, describe: describe) if remaining.any?
 
       if issue.cosmosys_defines_project_data?
-        return 'El ítem define datos de proyecto y debe gestionarse desde su ficha.'
+        problems << {message: 'El ítem define datos de proyecto y debe gestionarse desde su ficha.'}
       end
 
       dependencies = Issue.reflect_on_all_associations.select do |association|
@@ -127,9 +136,36 @@ module CosmosysPoris
       end
       association_names = dependencies.map(&:name) | %i[attachments watchers custom_values cosmosys_catalog_refs]
       if association_names.any? { |name| issue.association(name).scope.exists? } || arch_references?(issue)
-        return 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).'
+        problems << {message: 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).'}
       end
-      nil
+      problems
+    end
+
+    def relation_blocker(issue, remaining, describe:)
+      return {message: 'Quedan relaciones sin retirar de forma explícita.'} unless describe
+
+      outside = remaining.any? { |relation| !edge_for(relation)&.drop(1)&.all? { |key| editable_scope?(key) } }
+      message = if outside
+                  'No puedes retirar el nodo desde este borrador porque tiene relaciones con ítems fuera del ámbito editable.'
+                elsif remaining.any? { |relation| !DraftEditor::RELATION_TYPES.include?(relation.relation_type) }
+                  'No puedes retirar el nodo desde este borrador porque tiene relaciones que la consola no puede editar.'
+                else
+                  'Retira primero las relaciones del nodo.'
+                end
+      visible = remaining.select { |relation| relation.visible?(@user) && relation.issue_from && relation.issue_to }
+      descriptions = visible.map { |relation| describe_relation(relation) }
+      descriptions << 'Hay relaciones que tu cuenta no puede consultar.' if visible.size < remaining.size
+      {message: message, relations: descriptions, issue_id: issue.id}
+    end
+
+    def describe_relation(relation)
+      from, to = [relation.issue_from, relation.issue_to].map do |item|
+        label = [item.csid, item.subject].compact.join(' · ')
+        key = @initial_keys_by_id[item.id]
+        key && editable_scope?(key) ? label : "#{label} (fuera del ámbito editable)"
+      end
+      operator = DraftChangePlan::OPERATORS[relation.relation_type]
+      operator ? "#{from} #{operator} #{to}" : "#{from} → #{to} (#{relation.relation_type})"
     end
 
     def arch_references?(issue)
@@ -165,8 +201,8 @@ module CosmosysPoris
       when :drop
         issue.reload
         relations = IssueRelation.where(issue_from_id: issue.id).or(IssueRelation.where(issue_to_id: issue.id))
-        problem = drop_blocker(issue, Set.new, Set.new, relations)
-        raise Invalid, "#{operation.fetch(:line)} — #{problem}" if problem
+        problems = drop_blockers(issue, Set.new, Set.new, relations)
+        raise Invalid, "#{operation.fetch(:line)} — #{problems.pluck(:message).join(' ')}" if problems.any?
 
         issue.destroy!
       when :unlink, :priority, :link

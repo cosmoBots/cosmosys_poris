@@ -47,7 +47,7 @@ if (root) {
       throw new Error(`La solicitud falló (HTTP ${response.status}).`)
     }
     const result = await response.json()
-    if (!response.ok) throw new Error(result.error)
+    if (!response.ok) throw Object.assign(new Error(result.error), { relations: result.relations, issueUrl: result.issue_url })
     return result
   }
 
@@ -112,9 +112,22 @@ if (root) {
     }
   })
 
-  function writeLog(message) {
+  function writeLog(message, details) {
     const row = document.createElement('div')
     row.textContent = message
+    if (details?.relations?.length) {
+      const relations = document.createElement('ul')
+      fillList(relations, details.relations)
+      row.append(relations)
+    }
+    if (details?.issueUrl) {
+      const link = document.createElement('a')
+      link.href = details.issueUrl
+      link.target = '_blank'
+      link.rel = 'noopener'
+      link.textContent = 'Consultar la ficha del ítem (otra pestaña)'
+      row.append(link)
+    }
     log.append(row)
     while (log.children.length > 100) log.firstElementChild.remove()
     log.scrollTop = log.scrollHeight
@@ -284,7 +297,7 @@ if (root) {
     const submittedFocus = previous.focus
     setBusy(true)
     try {
-      const result = await post(root.dataset.url, { yaml: state.yaml, focus: state.focus, counters: state.counters, command })
+      const result = await post(root.dataset.url, { baseline: root.dataset.baseline, yaml: state.yaml, focus: state.focus, counters: state.counters, command })
       if (previous.focus !== submittedFocus && result.nodes.some((node) => node.key === previous.focus)) {
         result.focus = previous.focus
       }
@@ -298,7 +311,7 @@ if (root) {
       render({ refreshViewer: changed })
       input.value = ''
     } catch (error) {
-      writeLog(error.message)
+      writeLog(error.message, error)
     } finally {
       setBusy(false)
       input.focus()

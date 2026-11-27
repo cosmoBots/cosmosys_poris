@@ -11,7 +11,7 @@
 <% if @error %>
   <p class="flash error"><%= @error %></p>
 <% else %>
-  <div id="poris-draft-editor" data-url="<%= project_poris_draft_path(@project, issue_id: @issue&.id) %>"
+  <div id="poris-draft-editor" data-url="<%= project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
        data-review-url="<%= review_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
        data-apply-url="<%= apply_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
        data-baseline="<%= @baseline %>"
