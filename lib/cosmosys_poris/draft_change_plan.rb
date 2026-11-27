@@ -117,7 +117,7 @@ module CosmosysPoris
       final.items.each do |key, row|
         old = initial.items[key]
         if old && old['subject'] != row['subject']
-          operations << {action: :rename, key: key, subject: row['subject'], line: "rename #{key} #{row['subject']}"}
+          operations << {action: :rename, key: key, subject: row['subject'], line: "name #{key} #{row['subject']}"}
         end
 
         value = value_fields(row)
@@ -160,7 +160,7 @@ module CosmosysPoris
       type, from, to = edge
       arrow = OPERATORS.fetch(type)
       line = case action
-             when :unlink then "unlink #{from} #{arrow} #{to}"
+             when :unlink then "break #{from} #{arrow} #{to}"
              when :priority then "priority #{from} #{arrow} #{to} #{delay}"
              else [from, arrow, to, delay].compact.join(' ')
              end

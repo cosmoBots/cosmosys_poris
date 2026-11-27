@@ -60,14 +60,14 @@ module CosmosysPoris
       raise Invalid, 'Falta la orden.' unless verb
       verb = RELATION_OPERATORS.fetch(verb, verb)
       case verb
-      when 'select'
+      when 'cd', 'select'
         @focus = resolve(args)
       when 'add'
         prefix, title = args.to_s.split(/\s+/, 2)
         add(prefix, title, parent: @focus)
       when 'root'
         add('s', args, parent: nil)
-      when 'rename'
+      when 'name', 'rename'
         editable!['subject'] = title!(args)
       when 'move'
         item = editable!
@@ -77,7 +77,7 @@ module CosmosysPoris
         item['parent'] = target
       when *RELATION_TYPES
         link(verb, args)
-      when 'unlink'
+      when 'break', 'unlink'
         unlink(args)
       when 'range', 'text', 'enum'
         configure_value(verb, args)
@@ -177,7 +177,7 @@ module CosmosysPoris
       editable!
       type, ref = args.to_s.split(/\s+/, 2)
       type = RELATION_OPERATORS.fetch(type, type)
-      raise Invalid, 'Usa unlink -|->>|-> alias.' unless RELATION_TYPES.include?(type)
+      raise Invalid, 'Usa break -|->>|-> alias.' unless RELATION_TYPES.include?(type)
       target = resolve(ref)
       removed = @relations.reject! { |row| row.values_at('from', 'to', 'type') == [@focus, target, type] }
       raise Invalid, 'No existe esa relación saliente.' unless removed
