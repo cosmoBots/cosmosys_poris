@@ -1,4 +1,5 @@
-require_relative '../../../lib/cosmosys_poris/draft_editor'
+require 'digest'
+require_relative '../../../lib/cosmosys_poris/draft_change_application'
 require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_capture'
 require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_selection'
 
@@ -9,23 +10,8 @@ module CosmosysPoris
     before_action :load_source
 
     def show
-      draft = if params[:start] == 'blank'
-                DraftEditor.new(@project, DraftEditor.blank(@project))
-              else
-                from_leaf = @draft_source && @draft_source != @issue
-                scope = from_leaf ? 'node' : (@issue ? 'node_and_descendants' : 'project')
-                selection = Cosmosys::ModelYamlSelection.call(@draft_source || @project, scope: scope, user: User.current)
-                entries = selection.root_entries
-                entries = [container_entry(entries, @draft_source.id)] if from_leaf
-                if entries.empty?
-                  DraftEditor.new(@project, DraftEditor.blank(@project))
-                else
-                  yaml = Cosmosys::ModelYamlCapture.call(entries: entries,
-                    relations: selection.relations, profile: 'poris', focus: @issue)
-                  DraftEditor.from_capture(@project, yaml)
-                end
-              end
-      @snapshot = draft.snapshot
+      @snapshot = current_draft.snapshot
+      @baseline = Digest::SHA256.hexdigest(@snapshot.fetch(:yaml))
     rescue DraftEditor::Invalid, Timeout::Error => error
       @error = error.message
       render :show, status: :unprocessable_entity
@@ -41,7 +27,85 @@ module CosmosysPoris
       render json: {error: error.message}, status: :unprocessable_entity
     end
 
+    def review
+      plan = change_plan
+      application = DraftChangeApplication.new(@project, User.current, plan)
+      blockers = application.blockers
+      token = confirmation.generate(confirmation_data, expires_in: 15.minutes) if plan.operations.any? && blockers.empty?
+      keys = plan.operations.flat_map do |operation|
+        operation[:edge]&.drop(1) || operation.values_at(:key, :parent).compact
+      end.uniq
+      aliases = keys.map do |key|
+        row = plan.initial.items[key] || plan.final.items.fetch(key)
+        [key, row['csid'], row.fetch('subject')].compact.join(' · ')
+      end
+      render json: {program: plan.program, aliases: aliases, blockers: blockers, token: token}
+    rescue DraftEditor::Invalid => error
+      render json: {error: error.message}, status: :unprocessable_entity
+    end
+
+    def apply
+      raise Unauthorized unless User.current.logged?
+
+      result = @project.with_lock(requires_new: true) do
+        unless confirmation.verified(params[:token].to_s) == confirmation_data
+          raise DraftEditor::Invalid, 'La confirmación ya no es válida. Vuelve a revisar los cambios.'
+        end
+
+        plan = change_plan
+        ids = plan.initial.items.values.map { |row| row.fetch('source_id') }
+        Issue.where(id: ids).order(:id).lock.load
+        plan = change_plan if ids.any?
+        DraftChangeApplication.new(@project, User.current, plan).apply!
+        if params[:start] != 'blank' && @issue && Issue.visible(User.current).exists?(@issue.id)
+          project_poris_draft_path(@project, issue_id: @issue.id)
+        else
+          project_poris_draft_path(@project)
+        end
+      end
+      flash[:notice] = 'Se ha aplicado el programa PORIS.'
+      render json: {location: result}
+    rescue DraftEditor::Invalid => error
+      render json: {error: error.message}, status: :conflict
+    rescue ActiveRecord::RecordNotFound, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotUnique,
+           ActiveRecord::InvalidForeignKey, ActiveRecord::Deadlocked
+      render json: {error: 'El modelo cambió. Vuelve a revisar el borrador.'}, status: :conflict
+    end
+
     private
+
+    def current_draft
+      blank = -> { DraftEditor.new(@project, DraftEditor.blank(@project)) }
+      return blank.call if params[:start] == 'blank'
+
+      from_leaf = @draft_source && @draft_source != @issue
+      scope = from_leaf ? 'node' : (@issue ? 'node_and_descendants' : 'project')
+      selection = Cosmosys::ModelYamlSelection.call(@draft_source || @project, scope: scope, user: User.current)
+      entries = selection.root_entries
+      entries = [container_entry(entries, @draft_source.id)] if from_leaf
+      return blank.call if entries.empty?
+
+      yaml = Cosmosys::ModelYamlCapture.call(entries: entries, relations: selection.relations, profile: 'poris', focus: @issue)
+      DraftEditor.from_capture(@project, yaml)
+    end
+
+    def change_plan
+      baseline = current_draft.yaml
+      unless Digest::SHA256.hexdigest(baseline) == params[:baseline]
+        raise DraftEditor::Invalid, 'El modelo de partida ha cambiado. Guarda el YAML del borrador y recarga la selección.'
+      end
+
+      DraftChangePlan.new(baseline, params[:yaml])
+    end
+
+    def confirmation
+      Rails.application.message_verifier('cosmosys_poris_draft_change')
+    end
+
+    def confirmation_data
+      [User.current.id, @project.id, @issue&.id, params[:start] == 'blank', @project.cslast_id,
+       params[:baseline].to_s, Digest::SHA256.hexdigest(params[:yaml].to_s)]
+    end
 
     def container_entry(entries, id)
       candidates = entries.dup

@@ -12,6 +12,9 @@
   <p class="flash error"><%= @error %></p>
 <% else %>
   <div id="poris-draft-editor" data-url="<%= project_poris_draft_path(@project, issue_id: @issue&.id) %>"
+       data-review-url="<%= review_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
+       data-apply-url="<%= apply_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
+       data-baseline="<%= @baseline %>"
        data-viewer="<%= asset_path('plugin_assets/cosmosys_poris/poris_viewer/prod.js') %>">
     <script type="application/json" data-poris-draft-state><%= raw json_escape(@snapshot.to_json) %></script>
     <div class="poris-draft-grid">
@@ -48,6 +51,18 @@
           <button type="submit">Ejecutar</button>
           <button type="button" data-draft-undo disabled>Deshacer</button>
         </form>
+        <button type="button" data-draft-review>Revisar cambios</button>
+        <section data-draft-preflight hidden aria-labelledby="poris-draft-preflight-label">
+          <h3 id="poris-draft-preflight-label">Programa para aplicar</h3>
+          <p data-draft-review-status role="status"></p>
+          <pre data-draft-program hidden></pre>
+          <details data-draft-program-aliases hidden>
+            <summary>Identificadores del programa</summary>
+            <ul></ul>
+          </details>
+          <ul data-draft-blockers hidden></ul>
+          <button type="button" data-draft-apply hidden>Hágase</button>
+        </section>
         <details>
           <summary>Órdenes</summary>
           <dl>

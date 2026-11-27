@@ -9,6 +9,12 @@ get 'projects/:project_id/poris/draft',
     as: 'project_poris_draft'
 post 'projects/:project_id/poris/draft',
      to: 'cosmosys_poris/draft_editor#command'
+post 'projects/:project_id/poris/draft/review',
+     to: 'cosmosys_poris/draft_editor#review',
+     as: 'review_project_poris_draft'
+post 'projects/:project_id/poris/draft/apply',
+     to: 'cosmosys_poris/draft_editor#apply',
+     as: 'apply_project_poris_draft'
 get 'projects/:project_id/poris/panel',
     to: 'cosmosys_poris/viewer#panel',
     as: 'project_poris_panel'

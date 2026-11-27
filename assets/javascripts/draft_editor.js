@@ -8,6 +8,10 @@ if (root) {
   const form = find('command')
   const input = form.elements.command
   const undo = find('undo')
+  const review = find('review')
+  const apply = find('apply')
+  const preflight = find('preflight')
+  const reviewStatus = find('review-status')
   const panel = find('viewer')
   const history = []
   let state = JSON.parse(root.querySelector('[data-poris-draft-state]').textContent)
@@ -16,6 +20,94 @@ if (root) {
   let busy = false
   let viewerRevision = 0
   let loadingViewer
+  let confirmation
+
+  function setBusy(value) {
+    busy = value
+    form.querySelector('button[type="submit"]').disabled = busy
+    undo.disabled = busy || history.length === 0
+    review.disabled = busy
+    apply.disabled = busy
+  }
+
+  async function post(url, payload) {
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content
+    if (csrf) headers['X-CSRF-Token'] = csrf
+    const response = await fetch(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers,
+      body: JSON.stringify(payload)
+    })
+    if (!response.headers.get('Content-Type')?.includes('application/json')) {
+      throw new Error(`La solicitud falló (HTTP ${response.status}).`)
+    }
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.error)
+    return result
+  }
+
+  function resetPreflight() {
+    confirmation = null
+    preflight.hidden = true
+    apply.hidden = true
+  }
+
+  function fillList(list, labels) {
+    list.replaceChildren(...labels.map((label) => {
+      const item = document.createElement('li')
+      item.textContent = label
+      return item
+    }))
+  }
+
+  review.addEventListener('click', async () => {
+    if (busy) return
+    resetPreflight()
+    setBusy(true)
+    const program = find('program')
+    const aliases = find('program-aliases')
+    const blockers = find('blockers')
+    program.hidden = aliases.hidden = blockers.hidden = true
+    reviewStatus.textContent = 'Calculando cambios…'
+    preflight.hidden = false
+    const payload = { baseline: root.dataset.baseline, yaml: state.yaml }
+    try {
+      const result = await post(root.dataset.reviewUrl, payload)
+      reviewStatus.textContent = result.program.length
+        ? `${result.program.length} operaciones en orden de ejecución.`
+        : 'El borrador no tiene cambios netos.'
+      program.textContent = result.program.join('\n')
+      program.hidden = result.program.length === 0
+      fillList(aliases.querySelector('ul'), result.aliases)
+      aliases.hidden = result.aliases.length === 0
+      fillList(blockers, result.blockers)
+      blockers.hidden = result.blockers.length === 0
+      if (result.token) {
+        confirmation = { ...payload, token: result.token }
+        apply.hidden = false
+      }
+    } catch (error) {
+      reviewStatus.textContent = error.message
+    } finally {
+      setBusy(false)
+    }
+  })
+
+  apply.addEventListener('click', async () => {
+    if (busy || !confirmation || !window.confirm('¿Aplicar este programa al modelo PORIS?')) return
+    setBusy(true)
+    try {
+      const result = await post(root.dataset.applyUrl, confirmation)
+      window.location.assign(result.location)
+    } catch (error) {
+      confirmation = null
+      apply.hidden = true
+      reviewStatus.textContent = error.message
+      setBusy(false)
+    }
+  })
 
   function writeLog(message) {
     const row = document.createElement('div')
@@ -155,6 +247,7 @@ if (root) {
     for (const [key, value] of Object.entries(counters)) {
       state.counters[key] = Math.max(state.counters[key], value)
     }
+    resetPreflight()
     render()
     writeLog('Cambio deshecho.')
   }
@@ -171,29 +264,15 @@ if (root) {
     }
     const previous = state
     const submittedFocus = previous.focus
-    busy = true
-    form.querySelector('button[type="submit"]').disabled = true
-    undo.disabled = true
+    setBusy(true)
     try {
-      const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
-      const csrf = document.querySelector('meta[name="csrf-token"]')?.content
-      if (csrf) headers['X-CSRF-Token'] = csrf
-      const response = await fetch(root.dataset.url, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers,
-        body: JSON.stringify({ yaml: state.yaml, focus: state.focus, counters: state.counters, command })
-      })
-      if (!response.headers.get('Content-Type')?.includes('application/json')) {
-        throw new Error(`No se pudo ejecutar la orden (HTTP ${response.status}).`)
-      }
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error)
+      const result = await post(root.dataset.url, { yaml: state.yaml, focus: state.focus, counters: state.counters, command })
       if (previous.focus !== submittedFocus && result.nodes.some((node) => node.key === previous.focus)) {
         result.focus = previous.focus
       }
       const changed = previous.yaml !== result.yaml
       if (changed) {
+        resetPreflight()
         history.push(previous)
         if (history.length > 20) history.shift()
       }
@@ -203,9 +282,7 @@ if (root) {
     } catch (error) {
       writeLog(error.message)
     } finally {
-      busy = false
-      form.querySelector('button[type="submit"]').disabled = false
-      undo.disabled = history.length === 0
+      setBusy(false)
       input.focus()
     }
   })

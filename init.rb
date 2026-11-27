@@ -12,7 +12,7 @@ Redmine::Plugin.register :cosmosys_poris do
 
   permission :view_poris_model,
              { 'cosmosys_poris/viewer' => %i[show model panel tab issue_preview issue_sidebar commit run_validation datum_preflight generate_datums issue_datums refresh_issue_datums refresh_project_datums],
-               'cosmosys_poris/draft_editor' => %i[show command] },
+               'cosmosys_poris/draft_editor' => %i[show command review apply] },
              public: true,
              read: true
 

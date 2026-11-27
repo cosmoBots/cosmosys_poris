@@ -90,9 +90,13 @@ module CosmosysPoris
       snapshot
     end
 
+    def yaml
+      YAML.dump(@data)
+    end
+
     def snapshot
-      yaml = YAML.dump(@data)
-      document = parse(yaml)
+      text = yaml
+      document = parse(text)
       unless document.items.empty?
         # Focus lives in the UI. The exported YAML retains its original focus.
         options = document.data['diagram'] ||= {}
@@ -106,7 +110,7 @@ module CosmosysPoris
         {key: key, id: preview.items.fetch(key).id, title: row['subject'], csid: row['csid'],
          kind: row['type'], parent: row['parent'], boundary: row['boundary'] == true}
       end
-      {yaml: yaml, focus: @focus, counters: @counters, nodes: nodes, relations: document.relations, svg: svg, model: model}
+      {yaml: text, focus: @focus, counters: @counters, nodes: nodes, relations: document.relations, svg: svg, model: model}
     end
 
     private

@@ -39,7 +39,10 @@ External clients can still retrieve the model through the XML API.
 Open **Editar borrador PORIS** from a project or issue viewer to draft a
 model with console commands. It starts from the current selection or a blank
 canvas. The editor previews the draft in the diagram and PORIS Viewer and
-exports it as YAML.
+exports it as YAML. **Revisar cambios** shows the program derived from the
+initial and current YAML. **Hágase** applies the reviewed program using
+Redmine permissions. Removal requires the program to account for each child
+and relation, and items with associated records are protected.
 
 New PORIS projects default to time tracking, calendars, news, forums,
 Gantt and files being disabled. They can be enabled explicitly;
