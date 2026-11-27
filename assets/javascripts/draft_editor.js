@@ -224,5 +224,12 @@ if (root) {
       if (history.length && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
     })
   }
+  document.querySelector('[data-poris-draft-back]')?.addEventListener('click', (event) => {
+    if (!log.children.length) return
+    const message = history.length
+      ? '¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola.'
+      : '¿Seguro que quieres volver al ítem? Se perderá el historial de la consola.'
+    if (!window.confirm(message)) event.preventDefault()
+  })
   render()
 }

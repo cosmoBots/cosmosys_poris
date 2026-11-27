@@ -1,6 +1,8 @@
 es:
   label_cosmosys_poris_open_diagram: Abrir diagrama completo
   label_cosmosys_poris_viewer: Visor PORIS
+  label_cosmosys_poris_edit_draft: Editar borrador PORIS
+  label_cosmosys_poris_back_to_issue: Volver al ítem
   label_cosmosys_poris_project_profile: Modelo PORIS
   text_cosmosys_poris_project_profile: Perfil de proyecto para sistemas, parámetros, modos, valores y comandos PORIS.
   text_cosmosys_poris_item_profile: Elemento del modelo PORIS. La contención jerárquica es distinta de las relaciones de habilitación entre modos y valores.

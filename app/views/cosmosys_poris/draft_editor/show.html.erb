@@ -2,6 +2,9 @@
 <%= stylesheet_link_tag 'draft_editor.css', plugin: 'cosmosys_poris' %>
 <h2>Editor PORIS · <%= @issue ? @issue.subject : @project.name %></h2>
 <p>
+  <% if @issue %>
+    <%= link_to l(:label_cosmosys_poris_back_to_issue), issue_path(@issue), data: {poris_draft_back: true} %> ·
+  <% end %>
   <%= link_to 'Cargar selección', project_poris_draft_path(@project, issue_id: @issue&.id), data: {poris_draft_reset: true} %> ·
   <%= link_to 'Lienzo vacío', project_poris_draft_path(@project, issue_id: @issue&.id, start: 'blank'), data: {poris_draft_reset: true} %>
 </p>

@@ -1,6 +1,12 @@
 <% if issue.cosmosys_poris? %>
   <div class="box cosmosys-poris-details">
     <h3><%= l(:label_cosmosys_poris_metadata) %></h3>
+    <% if issue.project.csys_project_profile == 'poris' &&
+          User.current.allowed_to?(:view_poris_model, issue.project) &&
+          User.current.allowed_to?(:view_issues, issue.project) %>
+      <p><%= link_to l(:label_cosmosys_poris_edit_draft),
+                    project_poris_draft_path(issue.project, issue_id: issue.id), class: 'icon icon-edit poris-draft-link' %></p>
+    <% end %>
     <table class="attributes"><tbody>
       <% if issue.pr_src_label.present? %><tr><th><%= l(:field_pr_src_label) %></th><td><%= issue.pr_src_label %></td></tr><% end %>
       <% if issue.cosmosys_poris_value? %>
