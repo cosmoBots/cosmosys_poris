@@ -57,6 +57,9 @@ if (root) {
     const precedences = state.relations.filter((row) => row.type === 'precedes')
     const predecessors = precedences.filter((row) => row.to === key).map((row) => row.from)
     const successors = precedences.filter((row) => row.from === key).map((row) => row.to)
+    const blocks = state.relations.filter((row) => row.type === 'blocks')
+    const blockers = blocks.filter((row) => row.to === key).map((row) => row.from)
+    const blocked = blocks.filter((row) => row.from === key).map((row) => row.to)
     const neighbors = state.relations.filter((row) => row.type === 'relates')
       .flatMap((row) => row.from === key ? [row.to] : row.to === key ? [row.from] : [])
     const children = state.nodes.filter((child) => child.parent === key).map((child) => child.key)
@@ -65,7 +68,9 @@ if (root) {
       ...neighborList('Hijos', key ? children : []),
       ...neighborList('Vecinos', neighbors),
       ...neighborList('Predecesores', predecessors),
-      ...neighborList('Sucesores', successors)
+      ...neighborList('Sucesores', successors),
+      ...neighborList('Bloqueado por', blockers),
+      ...neighborList('Bloquea a', blocked)
     ]
     const scope = find('neighbors')
     scope.replaceChildren()

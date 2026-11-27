@@ -52,7 +52,9 @@
             <dt><code>add m Modo de observación</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
             <dt><code>root Observatorio</code></dt><dd>Añade un sistema raíz.</dd>
             <dt><code>rename Nuevo título</code> · <code>move s2</code> · <code>drop</code></dt><dd>Renombra, mueve o retira una hoja sin relaciones.</dd>
-            <dt><code>precedes v1 10</code> · <code>relates p1</code> · <code>unlink precedes v1</code></dt><dd>Edita las relaciones salientes. La prioridad de precedencia es opcional.</dd>
+            <dt><code>- p1</code> · <code>-&gt; v1 10</code> · <code>-&gt;&gt; i2</code></dt>
+            <dd>Relaciona, precede o bloquea desde el nodo seleccionado. La prioridad de precedencia es opcional. El bloqueo exige que ambos ítems sean de perfiles ajenos a PORIS.</dd>
+            <dt><code>unlink -&gt; v1</code></dt><dd>Retira esa relación saliente.</dd>
             <dt><code>range -10 0 10</code> · <code>text Valor inicial</code> · <code>enum</code></dt><dd>Configura el valor seleccionado.</dd>
           </dl>
         </details>

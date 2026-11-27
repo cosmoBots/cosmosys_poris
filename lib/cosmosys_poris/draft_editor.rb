@@ -5,6 +5,8 @@ module CosmosysPoris
   class DraftEditor
     Invalid = Cosmosys::ModelYamlDocument::Invalid
     TYPES = {'s' => 'system', 'p' => 'parameter', 'm' => 'mode', 'v' => 'value', 'c' => 'command', 'i' => 'info'}.freeze
+    RELATION_OPERATORS = {'-' => 'relates', '->>' => 'blocks', '->' => 'precedes'}.freeze
+    RELATION_TYPES = RELATION_OPERATORS.values.freeze
     VALUE_FIELDS = %w[value_kind min default max default_text].freeze
 
     def self.blank(project)
@@ -56,6 +58,7 @@ module CosmosysPoris
       raise Invalid, 'Escribe una sola orden de hasta 2048 caracteres.' unless line.is_a?(String) && line.length <= 2048 && !line.match?(/[\r\n]/)
       verb, args = line.strip.split(/\s+/, 2)
       raise Invalid, 'Falta la orden.' unless verb
+      verb = RELATION_OPERATORS.fetch(verb, verb)
       case verb
       when 'select'
         @focus = resolve(args)
@@ -72,7 +75,7 @@ module CosmosysPoris
         destination = editable!(@items.fetch(target))
         raise Invalid, 'El destino pertenece a otro proyecto del borrador.' if item['project'] != destination['project']
         item['parent'] = target
-      when 'precedes', 'relates'
+      when *RELATION_TYPES
         link(verb, args)
       when 'unlink'
         unlink(args)
@@ -168,7 +171,8 @@ module CosmosysPoris
     def unlink(args)
       editable!
       type, ref = args.to_s.split(/\s+/, 2)
-      raise Invalid, 'Usa unlink precedes|relates alias.' unless %w[precedes relates].include?(type)
+      type = RELATION_OPERATORS.fetch(type, type)
+      raise Invalid, 'Usa unlink -|->>|-> alias.' unless RELATION_TYPES.include?(type)
       target = resolve(ref)
       removed = @relations.reject! { |row| row.values_at('from', 'to', 'type') == [@focus, target, type] }
       raise Invalid, 'No existe esa relación saliente.' unless removed
