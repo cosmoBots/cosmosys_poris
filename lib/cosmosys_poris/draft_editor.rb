@@ -58,13 +58,16 @@ module CosmosysPoris
       raise Invalid, 'Escribe una sola orden de hasta 2048 caracteres.' unless line.is_a?(String) && line.length <= 2048 && !line.match?(/[\r\n]/)
       verb, args = line.strip.split(/\s+/, 2)
       raise Invalid, 'Falta la orden.' unless verb
+      @replay = {command: line, focus: @focus}
       case verb
       when 'cd'
         @focus = resolve(args)
       when 'add'
         prefix, title = args.to_s.split(/\s+/, 2)
         add(prefix, title, parent: @focus)
+        @replay[:command] = "root #{title}" unless @replay[:focus]
       when 'root'
+        @replay[:focus] = nil
         add('s', args, parent: nil)
       when 'name'
         editable!['subject'] = title!(args)
@@ -74,6 +77,7 @@ module CosmosysPoris
         destination = editable!(@items.fetch(target))
         raise Invalid, 'El destino pertenece a otro proyecto del borrador.' if item['project'] != destination['project']
         item['parent'] = target
+        @replay.merge!(target: target, prefix: 'move')
       when *RELATION_OPERATORS.keys
         link(RELATION_OPERATORS.fetch(verb), args)
       when 'break'
@@ -87,7 +91,7 @@ module CosmosysPoris
       else
         raise Invalid, "Orden desconocida: #{verb}."
       end
-      snapshot
+      snapshot.merge(replay: @replay)
     end
 
     def yaml
@@ -107,7 +111,7 @@ module CosmosysPoris
         model = viewer_model(preview)
       end
       nodes = document.items.map do |key, row|
-        {key: key, id: preview.items.fetch(key).id, title: row['subject'], csid: row['csid'],
+        {key: key, id: preview.items.fetch(key).id, title: row['subject'], csid: row['csid'], source_id: row['source_id'],
          kind: row['type'], parent: row['parent'], boundary: row['boundary'] == true}
       end
       {yaml: text, focus: @focus, counters: @counters, nodes: nodes, relations: document.relations, svg: svg, model: model}
@@ -155,6 +159,7 @@ module CosmosysPoris
       row['parent'] = parent if parent
       alias_key = allocate(prefix)
       @items[alias_key] = row
+      @replay[:created] = alias_key
       @focus ||= alias_key
     end
 
@@ -170,6 +175,7 @@ module CosmosysPoris
       row = {'from' => @focus, 'to' => resolve(ref), 'type' => type}
       row['delay'] = delay if delay
       @relations << row
+      @replay.merge!(target: row.fetch('to'), prefix: RELATION_OPERATORS.key(type), suffix: delay)
     end
 
     def break_relation(args)
@@ -180,6 +186,7 @@ module CosmosysPoris
       target = resolve(ref)
       removed = @relations.reject! { |row| row.values_at('from', 'to', 'type') == [@focus, target, type] }
       raise Invalid, 'No existe esa relación saliente.' unless removed
+      @replay.merge!(target: target, prefix: "break #{operator}")
     end
 
     def configure_value(verb, args)

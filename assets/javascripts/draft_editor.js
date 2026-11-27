@@ -12,8 +12,12 @@ if (root) {
   const apply = find('apply')
   const preflight = find('preflight')
   const reviewStatus = find('review-status')
+  const recovery = find('recovery')
+  const recoveryStatus = find('recovery-status')
+  const reload = find('reload')
   const panel = find('viewer')
   const history = []
+  const changes = []
   const commands = []
   let commandIndex = 0
   let pendingCommand = ''
@@ -31,14 +35,16 @@ if (root) {
     undo.disabled = busy || history.length === 0
     review.disabled = busy
     apply.disabled = busy
+    reload.disabled = busy
   }
 
-  async function post(url, payload) {
-    const headers = { 'Content-Type': 'application/json', Accept: 'application/json' }
+  async function request(url, payload) {
+    const headers = { Accept: 'application/json' }
+    if (payload) headers['Content-Type'] = 'application/json'
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content
     if (csrf) headers['X-CSRF-Token'] = csrf
     const response = await fetch(url, {
-      method: 'POST',
+      method: payload ? 'POST' : 'GET',
       credentials: 'same-origin',
       headers,
       body: JSON.stringify(payload)
@@ -47,7 +53,11 @@ if (root) {
       throw new Error(`La solicitud falló (HTTP ${response.status}).`)
     }
     const result = await response.json()
-    if (!response.ok) throw Object.assign(new Error(result.error), { relations: result.relations, issueUrl: result.issue_url })
+    if (!response.ok) {
+      throw Object.assign(new Error(result.error), {
+        relations: result.relations, issueUrl: result.issue_url, stale: result.stale
+      })
+    }
     return result
   }
 
@@ -65,6 +75,101 @@ if (root) {
     }))
   }
 
+  function showStale(message) {
+    recovery.hidden = false
+    recoveryStatus.textContent = message
+    reload.hidden = false
+  }
+
+  function recordChange(previous, result, originalCommand) {
+    const reference = (key) => {
+      const node = previous.nodes.find((candidate) => candidate.key === key)
+      return node && { key, sourceId: node.source_id, csid: node.csid, label: node.csid || node.title }
+    }
+    const { focus, target, ...operation } = result.replay
+    changes.push({ ...operation, originalCommand, focus: reference(focus), target: reference(target) })
+    history.push(previous)
+    if (history.length > 20) history.shift()
+  }
+
+  function showReplay(sequence, applied, aliases, failed = true) {
+    if (!sequence.length) return
+    const list = document.createElement('pre')
+    list.className = 'poris-draft-replay'
+    sequence.forEach((change, index) => {
+      const row = document.createElement('span')
+      const context = change.focus ? `${change.focus.label} › ` : ''
+      const status = index < applied ? 'Rehecha' : index === applied && failed ? 'Fallida' : 'Pendiente'
+      const target = change.target?.csid || aliases.get(change.target?.key)
+      const command = index >= applied && target
+        ? [change.prefix, target, change.suffix].filter((part) => part != null).join(' ')
+        : change.originalCommand
+      if (index >= applied) row.className = 'pending'
+      const caption = document.createElement('span')
+      caption.className = 'poris-draft-replay-context'
+      caption.textContent = `${status} · ${context}`
+      row.append(caption, command, '\n')
+      list.append(row)
+    })
+    find('replays').prepend(list)
+  }
+
+  function runCommand(command, focus) {
+    return request(root.dataset.url, { baseline: root.dataset.baseline, yaml: state.yaml, focus, counters: state.counters, command })
+  }
+
+  async function refreshDraft() {
+    resetPreflight()
+    setBusy(true)
+    recovery.hidden = false
+    reload.hidden = true
+    recoveryStatus.textContent = 'Recargando la selección…'
+    const sequence = changes.slice()
+    const aliases = new Map()
+    let applied = 0
+    let fresh = false
+    try {
+      const result = await request(root.dataset.url)
+      state = result.snapshot
+      root.dataset.baseline = result.baseline
+      fresh = true
+      changes.length = history.length = 0
+      const resolve = (reference) => {
+        if (!reference) return null
+        const node = reference.sourceId
+          ? state.nodes.find((candidate) => candidate.source_id === reference.sourceId)
+          : state.nodes.find((candidate) => candidate.key === aliases.get(reference.key))
+        if (!node) throw new Error(`El ítem ${reference.label} ya no está en la selección.`)
+        return node.key
+      }
+      for (const change of sequence) {
+        const focus = resolve(change.focus)
+        const target = resolve(change.target)
+        const command = target ? [change.prefix, target, change.suffix].filter((part) => part != null).join(' ') : change.command
+        const next = await runCommand(command, focus)
+        if (state.yaml !== next.yaml) recordChange(state, next, change.originalCommand)
+        if (change.created) aliases.set(change.created, next.replay.created)
+        state = next
+        applied += 1
+      }
+      recoveryStatus.textContent = `El modelo cambió y se ha recargado. Órdenes rehechas: ${applied} de ${sequence.length}. Revisa los cambios.`
+      showReplay(sequence, applied, aliases, false)
+    } catch (error) {
+      if (!fresh || error.stale) reload.hidden = false
+      recoveryStatus.textContent = fresh
+        ? `El modelo cambió. Órdenes rehechas: ${applied} de ${sequence.length}. ${error.message} Puedes corregir el borrador y copiar las órdenes pendientes.`
+        : `No se pudo recargar la selección. ${error.message} Tu borrador sigue abierto.`
+      showReplay(sequence, applied, aliases, fresh)
+    } finally {
+      render()
+      setBusy(false)
+    }
+  }
+
+  reload.addEventListener('click', () => {
+    if (!busy) refreshDraft()
+  })
+
   review.addEventListener('click', async () => {
     if (busy) return
     resetPreflight()
@@ -77,7 +182,7 @@ if (root) {
     preflight.hidden = false
     const payload = { baseline: root.dataset.baseline, yaml: state.yaml }
     try {
-      const result = await post(root.dataset.reviewUrl, payload)
+      const result = await request(root.dataset.reviewUrl, payload)
       reviewStatus.textContent = result.program.length
         ? `${result.program.length} operaciones en orden de ejecución.`
         : 'El borrador no tiene cambios netos.'
@@ -93,6 +198,7 @@ if (root) {
       }
     } catch (error) {
       reviewStatus.textContent = error.message
+      if (error.stale) showStale(error.message)
     } finally {
       setBusy(false)
     }
@@ -102,11 +208,15 @@ if (root) {
     if (busy || !confirmation || !window.confirm('¿Aplicar este programa al modelo PORIS?')) return
     setBusy(true)
     try {
-      const result = await post(root.dataset.applyUrl, confirmation)
+      const result = await request(root.dataset.applyUrl, confirmation)
       window.location.assign(result.location)
     } catch (error) {
       confirmation = null
       apply.hidden = true
+      if (error.stale) {
+        await refreshDraft()
+        return
+      }
       reviewStatus.textContent = error.message
       setBusy(false)
     }
@@ -260,6 +370,7 @@ if (root) {
     if (busy || !history.length) return
     const counters = state.counters
     state = history.pop()
+    changes.pop()
     for (const [key, value] of Object.entries(counters)) {
       state.counters[key] = Math.max(state.counters[key], value)
     }
@@ -297,21 +408,21 @@ if (root) {
     const submittedFocus = previous.focus
     setBusy(true)
     try {
-      const result = await post(root.dataset.url, { baseline: root.dataset.baseline, yaml: state.yaml, focus: state.focus, counters: state.counters, command })
+      const result = await runCommand(command, submittedFocus)
       if (previous.focus !== submittedFocus && result.nodes.some((node) => node.key === previous.focus)) {
         result.focus = previous.focus
       }
       const changed = previous.yaml !== result.yaml
       if (changed) {
         resetPreflight()
-        history.push(previous)
-        if (history.length > 20) history.shift()
+        recordChange(previous, result, command)
       }
       state = result
       render({ refreshViewer: changed })
       input.value = ''
     } catch (error) {
       writeLog(error.message, error)
+      if (error.stale) showStale(error.message)
     } finally {
       setBusy(false)
       input.focus()

@@ -43,6 +43,8 @@ exports it as YAML. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using
 Redmine permissions. Removal requires the program to account for each child
 and relation, and items with associated records are protected.
+If the saved model changes, the editor can reload the selection and replay
+the draft commands up to the first failure before a new review.
 
 New PORIS projects default to time tracking, calendars, news, forums,
 Gantt and files being disabled. They can be enabled explicitly;

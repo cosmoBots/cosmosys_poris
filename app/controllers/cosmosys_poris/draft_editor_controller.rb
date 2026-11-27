@@ -5,14 +5,22 @@ require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_selection'
 
 module CosmosysPoris
   class DraftEditorController < ApplicationController
+    class StaleDraft < StandardError; end
+
     before_action :find_project_by_project_id
     before_action :authorize
     before_action :load_source
+    rescue_from StaleDraft do |error|
+      render json: {error: error.message, stale: true}, status: :conflict
+    end
 
     def show
       @snapshot = current_draft.snapshot
-      @baseline = Digest::SHA256.hexdigest(@snapshot.fetch(:yaml))
+      @baseline = baseline_for(@snapshot.fetch(:yaml))
+      render json: {snapshot: @snapshot, baseline: @baseline} if request.format.json?
     rescue DraftEditor::Invalid, Timeout::Error => error
+      return render json: {error: error.message}, status: :unprocessable_entity if request.format.json?
+
       @error = error.message
       render :show, status: :unprocessable_entity
     end
@@ -58,14 +66,17 @@ module CosmosysPoris
       raise Unauthorized unless User.current.logged?
 
       result = @project.with_lock(requires_new: true) do
+        plan = change_plan
         unless confirmation.verified(params[:token].to_s) == confirmation_data
           raise DraftEditor::Invalid, 'La confirmación ya no es válida. Vuelve a revisar los cambios.'
         end
 
-        plan = change_plan
         ids = plan.initial.items.values.map { |row| row.fetch('source_id') }
-        Issue.where(id: ids).order(:id).lock.load
-        plan = change_plan if ids.any?
+        if ids.any?
+          Issue.where(id: ids).order(:id).lock.load
+          IssueRelation.where(issue_from_id: ids, issue_to_id: ids).order(:id).lock.load
+          plan = Issue.uncached { change_plan }
+        end
         DraftChangeApplication.new(@project, User.current, plan).apply!
         if params[:start] != 'blank' && @issue && Issue.visible(User.current).exists?(@issue.id)
           project_poris_draft_path(@project, issue_id: @issue.id)
@@ -77,14 +88,17 @@ module CosmosysPoris
       render json: {location: result}
     rescue DraftEditor::Invalid => error
       render json: {error: error.message}, status: :conflict
-    rescue ActiveRecord::RecordNotFound, ActiveRecord::StaleObjectError, ActiveRecord::RecordNotUnique,
-           ActiveRecord::InvalidForeignKey, ActiveRecord::Deadlocked
+    rescue ActiveRecord::RecordNotFound, ActiveRecord::StaleObjectError
+      render json: {error: 'El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes.', stale: true},
+        status: :conflict
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey, ActiveRecord::Deadlocked
       render json: {error: 'El modelo cambió. Vuelve a revisar el borrador.'}, status: :conflict
     end
 
     private
 
     def current_draft
+      @selection_versions = []
       blank = -> { DraftEditor.new(@project, DraftEditor.blank(@project)) }
       return blank.call if params[:start] == 'blank'
 
@@ -96,13 +110,24 @@ module CosmosysPoris
       return blank.call if entries.empty?
 
       yaml = Cosmosys::ModelYamlCapture.call(entries: entries, relations: selection.relations, profile: 'poris', focus: @issue)
+      candidates = entries.dup
+      until candidates.empty?
+        entry = candidates.pop
+        issue = entry.fetch(:issue)
+        @selection_versions << [issue.id, issue.lock_version]
+        candidates.concat(entry.fetch(:children))
+      end
       DraftEditor.from_capture(@project, yaml)
+    end
+
+    def baseline_for(yaml)
+      Digest::SHA256.hexdigest([yaml, @selection_versions.sort].to_json)
     end
 
     def change_plan(check_baseline: true)
       baseline = current_draft.yaml
-      if check_baseline && Digest::SHA256.hexdigest(baseline) != params[:baseline]
-        raise DraftEditor::Invalid, 'El modelo de partida ha cambiado. Guarda el YAML del borrador y recarga la selección.'
+      if check_baseline && baseline_for(baseline) != params[:baseline]
+        raise StaleDraft, 'El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes.'
       end
 
       DraftChangePlan.new(baseline, params[:yaml])
@@ -135,9 +160,14 @@ module CosmosysPoris
 
       return if params[:issue_id].blank?
 
-      @issue = @project.issues.visible(User.current).find(params[:issue_id])
-      @draft_source = @issue.cosmosys_poris_draft_source(User.current)
-      raise ActiveRecord::RecordNotFound unless @draft_source
+      @issue = @project.issues.visible(User.current).find_by(id: params[:issue_id])
+      @draft_source = @issue&.cosmosys_poris_draft_source(User.current)
+      return if @draft_source
+
+      if %w[review apply].include?(action_name)
+        raise StaleDraft, 'El ítem de partida ya no está disponible.'
+      end
+      raise ActiveRecord::RecordNotFound
     end
   end
 end
