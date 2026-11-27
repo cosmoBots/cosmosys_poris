@@ -58,16 +58,15 @@ module CosmosysPoris
       raise Invalid, 'Escribe una sola orden de hasta 2048 caracteres.' unless line.is_a?(String) && line.length <= 2048 && !line.match?(/[\r\n]/)
       verb, args = line.strip.split(/\s+/, 2)
       raise Invalid, 'Falta la orden.' unless verb
-      verb = RELATION_OPERATORS.fetch(verb, verb)
       case verb
-      when 'cd', 'select'
+      when 'cd'
         @focus = resolve(args)
       when 'add'
         prefix, title = args.to_s.split(/\s+/, 2)
         add(prefix, title, parent: @focus)
       when 'root'
         add('s', args, parent: nil)
-      when 'name', 'rename'
+      when 'name'
         editable!['subject'] = title!(args)
       when 'move'
         item = editable!
@@ -75,10 +74,10 @@ module CosmosysPoris
         destination = editable!(@items.fetch(target))
         raise Invalid, 'El destino pertenece a otro proyecto del borrador.' if item['project'] != destination['project']
         item['parent'] = target
-      when *RELATION_TYPES
-        link(verb, args)
-      when 'break', 'unlink'
-        unlink(args)
+      when *RELATION_OPERATORS.keys
+        link(RELATION_OPERATORS.fetch(verb), args)
+      when 'break'
+        break_relation(args)
       when 'range', 'text', 'enum'
         configure_value(verb, args)
       when 'drop'
@@ -173,11 +172,11 @@ module CosmosysPoris
       @relations << row
     end
 
-    def unlink(args)
+    def break_relation(args)
       editable!
-      type, ref = args.to_s.split(/\s+/, 2)
-      type = RELATION_OPERATORS.fetch(type, type)
-      raise Invalid, 'Usa break -|->>|-> alias.' unless RELATION_TYPES.include?(type)
+      operator, ref = args.to_s.split(/\s+/, 2)
+      type = RELATION_OPERATORS[operator]
+      raise Invalid, 'Usa break -|->>|-> alias.' unless type
       target = resolve(ref)
       removed = @relations.reject! { |row| row.values_at('from', 'to', 'type') == [@focus, target, type] }
       raise Invalid, 'No existe esa relación saliente.' unless removed
