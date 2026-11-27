@@ -14,6 +14,9 @@ if (root) {
   const reviewStatus = find('review-status')
   const panel = find('viewer')
   const history = []
+  const commands = []
+  let commandIndex = 0
+  let pendingCommand = ''
   let state = JSON.parse(root.querySelector('[data-poris-draft-state]').textContent)
   let nodes = new Map()
   let viewer
@@ -252,10 +255,25 @@ if (root) {
     writeLog('Cambio deshecho.')
   }
 
+  input.addEventListener('keydown', (event) => {
+    if (busy || !commands.length || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+
+    event.preventDefault()
+    if (commandIndex === commands.length) pendingCommand = input.value
+    const step = event.key === 'ArrowUp' ? -1 : 1
+    commandIndex = Math.max(0, Math.min(commands.length, commandIndex + step))
+    input.value = commandIndex === commands.length ? pendingCommand : commands[commandIndex]
+    input.setSelectionRange(input.value.length, input.value.length)
+  })
+
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
     const command = input.value.trim()
     if (!command || busy) return
+    commands.push(command)
+    if (commands.length > 100) commands.shift()
+    commandIndex = commands.length
     writeLog(`${state.focus || '—'} › ${command}`)
     if (command === 'undo') {
       restore()
