@@ -39,7 +39,7 @@ External clients can still retrieve the model through the XML API.
 Open **Editar borrador PORIS** from a project or issue viewer to draft a
 model with console commands. It starts from the current selection or a blank
 canvas. The editor previews the draft in the diagram and PORIS Viewer and
-exports it as YAML. **Programa del borrador** exports the console commands,
+exports it as YAML. **Descargar programa** exports the console commands,
 including node selections, so they can be replayed from the same starting
 point. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using

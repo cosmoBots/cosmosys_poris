@@ -17,6 +17,10 @@
 .poris-draft-graph { overflow: auto; min-height: 22rem; max-height: 60vh; }
 .poris-draft-graph svg { max-width: none !important; }
 .poris-draft-graph [data-node-key] { cursor: pointer; }
+.poris-draft-graph [data-node-key]:focus-visible {
+  outline: 3px solid #16803c;
+  outline-offset: 3px;
+}
 .poris-draft-graph [data-node-key][aria-pressed="true"] > :is(polygon, path, ellipse, rect) {
   stroke: #007ea8;
   stroke-width: 3px;

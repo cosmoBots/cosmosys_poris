@@ -4,7 +4,6 @@ if (root) {
   const find = (name) => root.querySelector(`[data-draft-${name}]`)
   const graph = find('graph')
   const yaml = find('yaml')
-  const programText = find('sequence')
   const downloadProgram = find('download-sequence')
   const log = find('log')
   const form = find('command')
@@ -98,12 +97,15 @@ if (root) {
     if (history.length > 20) history.shift()
   }
 
-  function renderProgram() {
+  function programSource() {
     const pending = pendingProgramFocus && pendingProgramFocus !== programFocus
-    programText.value = pending
+    return pending
       ? [...programLines, `cd ${pendingProgramFocus}`].join('\n')
       : programLines.join('\n')
-    downloadProgram.disabled = !programText.value
+  }
+
+  function updateProgramDownload() {
+    downloadProgram.disabled = !programLines.length && (!pendingProgramFocus || pendingProgramFocus === programFocus)
   }
 
   function recordProgramCommand(previous, result) {
@@ -302,8 +304,22 @@ if (root) {
       row.append(instruction, block)
     }
     log.append(row)
-    while (log.children.length > 100) log.firstElementChild.remove()
+    scrollLogToEnd()
+    return row
+  }
+
+  function scrollLogToEnd() {
     log.scrollTop = log.scrollHeight
+  }
+
+  function logSelection(key) {
+    const last = log.lastElementChild
+    if (last?.hasAttribute('data-draft-log-selection')) {
+      last.textContent = `cd ${key}`
+      scrollLogToEnd()
+    } else {
+      writeLog(`cd ${key}`).setAttribute('data-draft-log-selection', '')
+    }
   }
 
   function nodeButton(node) {
@@ -368,10 +384,15 @@ if (root) {
   }
 
   function selectForProgram(key) {
-    if (key === state.focus || !nodes.has(key)) return
+    if (!nodes.has(key)) return
+    if (key === state.focus) {
+      scrollLogToEnd()
+      return
+    }
     select(key)
     pendingProgramFocus = key
-    renderProgram()
+    logSelection(key)
+    updateProgramDownload()
   }
 
   function renderGraph() {
@@ -436,7 +457,7 @@ if (root) {
     find('aliases').replaceChildren(aliases)
     renderGraph()
     select(state.focus)
-    renderProgram()
+    updateProgramDownload()
     if (refreshViewer) renderViewer()
     undo.disabled = busy || history.length === 0
   }
@@ -476,7 +497,10 @@ if (root) {
     commands.push(command)
     if (commands.length > 100) commands.shift()
     commandIndex = commands.length
-    writeLog(`${state.focus || '—'} › ${command}`)
+    const isSelection = /^cd(?:\s|$)/.test(command)
+    const logEntry = `${state.focus || '—'} › ${command}`
+    if (isSelection) scrollLogToEnd()
+    else writeLog(logEntry)
     if (command === 'undo') {
       restore()
       input.value = ''
@@ -498,11 +522,13 @@ if (root) {
         pendingProgramFocus = result.focus
       } else if (!changed && result.focus !== submittedFocus) {
         pendingProgramFocus = result.focus
+        if (isSelection) logSelection(result.focus)
       }
       state = result
       render({ refreshViewer: changed })
       input.value = ''
     } catch (error) {
+      if (isSelection) writeLog(logEntry)
       writeLog(error.message, error)
       if (error.stale) showStale(error.message)
     } finally {
@@ -523,14 +549,14 @@ if (root) {
   }
 
   find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris.yaml'))
-  downloadProgram.addEventListener('click', () => download(programText.value, 'text/plain;charset=utf-8', 'programa.poris.txt'))
+  downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', 'programa.poris.txt'))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
-      if (programText.value && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
+      if (!downloadProgram.disabled && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
     })
   }
   document.querySelector('[data-poris-draft-back]')?.addEventListener('click', (event) => {
-    if (!log.children.length && !programText.value) return
+    if (!log.children.length && downloadProgram.disabled) return
     const message = history.length
       ? '¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola.'
       : '¿Seguro que quieres volver al ítem? Se perderá el historial de la consola.'
