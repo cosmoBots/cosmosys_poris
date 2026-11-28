@@ -65,6 +65,14 @@
               <li>Su nombre, si es único en el borrador.</li>
             </ul>
             <p>Pasa el ratón sobre un nodo del diagrama para ver su ID corto y su csID, si lo tiene.</p>
+            <figure class="poris-draft-syntax">
+              <% syntax_image = asset_path('plugin_assets/cosmosys_poris/draft_console_syntax.png') %>
+              <%= link_to syntax_image, target: '_blank', rel: 'noopener',
+                          aria: {label: 'Abrir el diagrama de sintaxis a tamaño completo en otra pestaña'} do %>
+                <%= image_tag syntax_image, alt: 'Diagrama de sintaxis de la consola PORIS en inglés',
+                              width: 870, height: 1055, loading: 'lazy' %>
+              <% end %>
+            </figure>
             <dl class="poris-draft-help">
               <dt><code>cd &lt;nodo&gt;</code></dt><dd>Pone el foco en ese nodo.</dd>
               <dt><code>add &lt;tipo&gt; &lt;Nombre del ítem a crear&gt;</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
