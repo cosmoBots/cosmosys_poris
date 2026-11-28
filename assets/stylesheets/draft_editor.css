@@ -18,7 +18,7 @@
 .poris-draft-graph svg { max-width: none !important; }
 .poris-draft-graph [data-node-key] { cursor: pointer; }
 .poris-draft-graph [data-node-key]:focus-visible {
-  outline: 3px solid #16803c;
+  outline: 1px solid #000;
   outline-offset: 3px;
 }
 .poris-draft-graph [data-node-key][aria-pressed="true"] > :is(polygon, path, ellipse, rect) {
