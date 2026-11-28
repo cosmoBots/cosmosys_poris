@@ -8707,7 +8707,17 @@ function aw(e) {
 }
 function Ts(e) {
   let t = tt(e, "id"), n = tt(e, "ident"), r = tt(e, "name"), a = tt(e, "node-type-id"), s = tp[tt(e, "type")], o = tw(e), l = nw(e), i = rw(e), c = aw(e);
-  return { id: t, ident: n, name: r, nodeTypeId: a, type: s, destinations: o, commandReferences: l, nodeAttributes: i, label: c };
+  return {
+    id: t,
+    ident: n,
+    name: r,
+    nodeTypeId: a,
+    type: s,
+    destinations: o,
+    commandReferences: l,
+    nodeAttributes: i,
+    label: c
+  };
 }
 function sw(e, t) {
   const n = { values: [], modes: [], subsystems: [], commands: [] }, a = new DOMParser().parseFromString(t, "text/xml");
@@ -17369,7 +17379,9 @@ const XT = {
   },
   emits: ["committed"],
   setup(e, { emit: t }) {
-    const n = xi(), r = oe(() => n.isLoading), a = oe(() => n.rootSubsystem), s = /* @__PURE__ */ se(!1), o = /* @__PURE__ */ se(""), l = /* @__PURE__ */ se(""), i = /* @__PURE__ */ se(!1), c = oe(() => !h.simulation && WT()), u = oe(() => !h.simulation && (!!h.commitUrl || c.value)), d = "", p = /* @__PURE__ */ se([]), y = oe(
+    const n = xi(), r = oe(() => n.isLoading), a = oe(() => n.rootSubsystem), s = /* @__PURE__ */ se(!1), o = /* @__PURE__ */ se(""), l = /* @__PURE__ */ se(""), i = /* @__PURE__ */ se(!1), c = oe(() => !h.simulation && WT()), u = oe(
+      () => !h.simulation && (!!h.commitUrl || c.value)
+    ), d = "", p = /* @__PURE__ */ se([]), y = oe(
       () => p.value.filter((M) => M.visible)
     );
     let w = null;
@@ -17525,7 +17537,7 @@ const XT = {
       ])) : ae("", !0)
     ], 34));
   }
-}, lS = /* @__PURE__ */ Mo(oS, [["__scopeId", "data-v-8014d044"]]);
+}, lS = /* @__PURE__ */ Mo(oS, [["__scopeId", "data-v-7ccc565e"]]);
 function MS(e, t, n = {}) {
   const {
     debug: r = !1,
