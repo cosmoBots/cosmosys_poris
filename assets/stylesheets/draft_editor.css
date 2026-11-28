@@ -13,6 +13,7 @@
 
 .poris-draft-grid h3 { margin: 0 0 .5rem; }
 .poris-draft-side { grid-row: span 2; display: grid; gap: .75rem; min-width: 0; }
+.poris-draft-workspace { display: grid; gap: 1rem; min-width: 0; }
 .poris-draft-graph { overflow: auto; min-height: 22rem; max-height: 60vh; }
 .poris-draft-graph svg { max-width: none !important; }
 .poris-draft-graph [data-node-key] { cursor: pointer; }
@@ -30,7 +31,8 @@
   overflow-wrap: anywhere;
 }
 .poris-draft-grid [data-draft-command] { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
-.poris-draft-grid [data-draft-command] input { flex: 1; min-width: 12rem; font-family: monospace; }
+.poris-draft-grid [data-draft-command] input { flex: 1; min-width: 0; font-family: monospace; }
+.poris-draft-command-actions { display: flex; gap: .5rem; flex-basis: 100%; flex-wrap: wrap; }
 .poris-draft-grid [data-draft-aliases] { max-height: 18rem; overflow: auto; }
 .poris-draft-grid [data-draft-aliases] button, .poris-draft-grid [data-draft-neighbors] button {
   border: 0;
@@ -51,5 +53,5 @@
 @media (max-width: 1050px) {
   .poris-draft-grid { grid-template-columns: minmax(0, 1fr); }
   .poris-draft-side { grid-row: auto; grid-column: 1; }
-  .poris-draft-console { grid-row: 2; }
+  .poris-draft-workspace { grid-row: 2; }
 }

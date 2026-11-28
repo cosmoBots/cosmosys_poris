@@ -41,56 +41,63 @@
           <div data-draft-viewer></div>
         </section>
       </aside>
-      <section class="poris-draft-console" aria-labelledby="poris-draft-console-label">
-        <h3 id="poris-draft-console-label">Consola</h3>
-        <div data-draft-log role="log" aria-live="polite"></div>
-        <form data-draft-command>
-          <label for="poris-draft-order" data-draft-prompt>Orden</label>
-          <input id="poris-draft-order" name="command" type="text" maxlength="2048"
-                 placeholder="add s Observatorio" autocomplete="off" spellcheck="false">
-          <button type="submit">Ejecutar</button>
-          <button type="button" data-draft-undo disabled>Deshacer</button>
-        </form>
-        <button type="button" data-draft-review>Revisar cambios</button>
-        <section data-draft-preflight hidden aria-labelledby="poris-draft-preflight-label">
-          <h3 id="poris-draft-preflight-label">Programa para aplicar</h3>
-          <p data-draft-review-status role="status"></p>
-          <pre data-draft-program hidden></pre>
-          <details data-draft-program-aliases hidden>
-            <summary>Identificadores del programa</summary>
-            <ul></ul>
+      <div class="poris-draft-workspace">
+        <section class="poris-draft-console" aria-labelledby="poris-draft-console-label">
+          <h3 id="poris-draft-console-label">Consola</h3>
+          <div data-draft-log role="log" aria-live="polite"></div>
+          <form data-draft-command>
+            <label for="poris-draft-order" data-draft-prompt>Orden</label>
+            <input id="poris-draft-order" name="command" type="text" maxlength="2048"
+                   placeholder="add s Observatorio" autocomplete="off" spellcheck="false">
+            <div class="poris-draft-command-actions">
+              <button type="submit">Ejecutar</button>
+              <button type="button" data-draft-undo disabled>Deshacer</button>
+            </div>
+          </form>
+          <details>
+            <summary>Ejemplos</summary>
+            <p>En el campo de órdenes, usa ↑ y ↓ para recorrer los comandos enviados.</p>
+            <dl class="poris-draft-help">
+              <dt><code>cd s1</code></dt><dd>Cambia el foco por alias, csid o título inequívoco.</dd>
+              <dt><code>add m Modo de observación</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
+              <dt><code>root Observatorio</code></dt><dd>Añade un sistema raíz.</dd>
+              <dt><code>name Nuevo título</code></dt><dd>Cambia el título del nodo seleccionado.</dd>
+              <dt><code>move s2</code></dt><dd>Mueve el nodo seleccionado bajo s2.</dd>
+              <dt><code>drop</code></dt><dd>Retira el nodo seleccionado si no tiene hijos ni relaciones.</dd>
+              <dt><code>drop --force</code></dt><dd>Incluye el borrado del ítem y sus datos asociados en el programa de Hágase.</dd>
+              <dt><code>- p1</code></dt><dd>Relaciona el nodo seleccionado con p1.</dd>
+              <dt><code>-&gt; v1 10</code></dt><dd>Añade una precedencia desde el nodo seleccionado hasta v1. La prioridad 10 es opcional.</dd>
+              <dt><code>-&gt;&gt; i2</code></dt><dd>Hace que el nodo seleccionado bloquee a i2. Ambos ítems deben ser de perfiles ajenos a PORIS.</dd>
+              <dt><code>break -&gt; v1</code></dt><dd>Retira esa relación saliente.</dd>
+              <dt><code>range -10 0 10</code></dt><dd>Configura el valor seleccionado con mínimo −10, valor inicial 0 y máximo 10.</dd>
+              <dt><code>text Valor inicial</code></dt><dd>Configura el valor seleccionado como texto con ese contenido inicial.</dd>
+              <dt><code>enum</code></dt><dd>Configura el valor seleccionado como enumerado.</dd>
+            </dl>
           </details>
-          <ul data-draft-notices hidden></ul>
-          <ul data-draft-blockers hidden></ul>
-          <button type="button" data-draft-apply hidden>Hágase</button>
         </section>
-        <section data-draft-recovery hidden aria-labelledby="poris-draft-recovery-label">
-          <h3 id="poris-draft-recovery-label">Cambios sobre la versión actual</h3>
-          <p data-draft-recovery-status role="status"></p>
-          <button type="button" data-draft-reload hidden>Recargar y rehacer</button>
-          <div data-draft-replays></div>
+        <section aria-labelledby="poris-draft-final-label">
+          <h3 id="poris-draft-final-label">Aplicar al modelo</h3>
+          <button type="button" data-draft-review>Revisar cambios</button>
+          <section data-draft-preflight hidden aria-labelledby="poris-draft-preflight-label">
+            <h4 id="poris-draft-preflight-label">Programa para aplicar</h4>
+            <p data-draft-review-status role="status"></p>
+            <pre data-draft-program hidden></pre>
+            <details data-draft-program-aliases hidden>
+              <summary>Identificadores del programa</summary>
+              <ul></ul>
+            </details>
+            <ul data-draft-notices hidden></ul>
+            <ul data-draft-blockers hidden></ul>
+            <button type="button" data-draft-apply hidden>Hágase</button>
+          </section>
+          <section data-draft-recovery hidden aria-labelledby="poris-draft-recovery-label">
+            <h4 id="poris-draft-recovery-label">Cambios sobre la versión actual</h4>
+            <p data-draft-recovery-status role="status"></p>
+            <button type="button" data-draft-reload hidden>Recargar y rehacer</button>
+            <div data-draft-replays></div>
+          </section>
         </section>
-        <details>
-          <summary>Órdenes</summary>
-          <p>En el campo de órdenes, usa ↑ y ↓ para recorrer los comandos enviados.</p>
-          <dl class="poris-draft-help">
-            <dt><code>cd s1</code></dt><dd>Cambia el foco por alias, csid o título inequívoco.</dd>
-            <dt><code>add m Modo de observación</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
-            <dt><code>root Observatorio</code></dt><dd>Añade un sistema raíz.</dd>
-            <dt><code>name Nuevo título</code></dt><dd>Cambia el título del nodo seleccionado.</dd>
-            <dt><code>move s2</code></dt><dd>Mueve el nodo seleccionado bajo s2.</dd>
-            <dt><code>drop</code></dt><dd>Retira el nodo seleccionado si no tiene hijos ni relaciones.</dd>
-            <dt><code>drop --force</code></dt><dd>Incluye el borrado del ítem y sus datos asociados en el programa de Hágase.</dd>
-            <dt><code>- p1</code></dt><dd>Relaciona el nodo seleccionado con p1.</dd>
-            <dt><code>-&gt; v1 10</code></dt><dd>Añade una precedencia desde el nodo seleccionado hasta v1. La prioridad 10 es opcional.</dd>
-            <dt><code>-&gt;&gt; i2</code></dt><dd>Hace que el nodo seleccionado bloquee a i2. Ambos ítems deben ser de perfiles ajenos a PORIS.</dd>
-            <dt><code>break -&gt; v1</code></dt><dd>Retira esa relación saliente.</dd>
-            <dt><code>range -10 0 10</code></dt><dd>Configura el valor seleccionado con mínimo −10, valor inicial 0 y máximo 10.</dd>
-            <dt><code>text Valor inicial</code></dt><dd>Configura el valor seleccionado como texto con ese contenido inicial.</dd>
-            <dt><code>enum</code></dt><dd>Configura el valor seleccionado como enumerado.</dd>
-          </dl>
-        </details>
-      </section>
+      </div>
     </div>
   </div>
   <script type="module" src="<%= asset_path('plugin_assets/cosmosys_poris/draft_editor.js') %>"></script>
