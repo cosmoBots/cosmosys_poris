@@ -132,18 +132,18 @@ module CosmosysPoris
       return unless cosmosys_poris?
 
       entries = JSON.parse(payload.to_s.presence || '[]')
-      raise ArgumentError, 'PORIS labels must be a JSON array' unless entries.is_a?(Array)
+      raise ArgumentError, I18n.t(:error_cosmosys_poris_labels_array) unless entries.is_a?(Array)
 
       normalized = entries.map do |entry|
-        raise ArgumentError, 'Invalid PORIS label entry' unless entry.is_a?(Hash)
+        raise ArgumentError, I18n.t(:error_cosmosys_poris_label_entry) unless entry.is_a?(Hash)
 
         scope_key = entry['scope'].to_s.strip.upcase
         label = entry['label'].to_s.strip
-        raise ArgumentError, 'PORIS label scope and label are required' if scope_key.blank? || label.blank?
+        raise ArgumentError, I18n.t(:error_cosmosys_poris_label_required) if scope_key.blank? || label.blank?
 
         [scope_key, label]
       end
-      raise ArgumentError, 'A PORIS item may have only one label per scope' if normalized.map(&:first).uniq.length != normalized.length
+      raise ArgumentError, I18n.t(:error_cosmosys_poris_label_unique) if normalized.map(&:first).uniq.length != normalized.length
 
       transaction do
         cosmosys_poris_labels.destroy_all

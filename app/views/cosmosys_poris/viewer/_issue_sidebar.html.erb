@@ -1,5 +1,7 @@
 <%= stylesheet_link_tag 'poris_viewer/style.css', plugin: 'cosmosys_poris' %>
-<div class="box poris-view-scopes" data-cosmosys-poris-sidebar data-viewer-module-url="<%= @viewer_module_url %>">
+<div class="box poris-view-scopes" data-cosmosys-poris-sidebar data-viewer-module-url="<%= @viewer_module_url %>"
+     data-start-error="<%= l(:label_cosmosys_poris_audit_sidebar_start_failed) %>"
+     data-load-error="<%= l(:label_cosmosys_poris_audit_sidebar_load_failed) %>">
   <h3><%= l(:label_cosmosys_poris_view_scopes) %></h3>
   <ul>
     <% %w[node project node_down].each do |scope| %>

@@ -14,11 +14,11 @@ module CosmosysPoris
     def start
       revision = fingerprint
       steps = RubyCodePreview.new(@project, user: @user).render(include_code: false).validation_steps
-      raise Expired, 'PORIS model changed while preparing validation. Restart Run.' unless revision == fingerprint
+      raise Expired, I18n.t(:error_cosmosys_poris_run_changed) unless revision == fingerprint
 
       id = SecureRandom.hex(24)
       @cache.write(key(id), { revision: revision, steps: steps }, expires_in: 2.hours)
-      raise Expired, 'Validation plan could not be cached. Restart Run.' unless @cache.exist?(key(id))
+      raise Expired, I18n.t(:error_cosmosys_poris_run_cache) unless @cache.exist?(key(id))
 
       [id, steps]
     end
@@ -27,7 +27,7 @@ module CosmosysPoris
       plan = @cache.read(key(id))
       unless plan && plan[:revision] == fingerprint
         delete(id)
-        raise Expired, 'Validation plan expired or PORIS model changed. Restart Run.'
+        raise Expired, I18n.t(:error_cosmosys_poris_run_expired)
       end
       plan.fetch(:steps)
     end

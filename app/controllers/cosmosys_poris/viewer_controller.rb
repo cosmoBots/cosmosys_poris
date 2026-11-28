@@ -160,12 +160,12 @@ module CosmosysPoris
       else
         run = progress[project_key]
         unless run.is_a?(Hash) && run['id'] == params[:run_id] && run['next'] == step_index
-          return render json: { error: 'Validation steps must run in order. Restart Run.' }, status: :conflict
+          return render json: { error: I18n.t(:error_cosmosys_poris_run_order) }, status: :conflict
         end
         run_id = run.fetch('id')
         steps = plans.fetch(run_id)
       end
-      raise ActionController::BadRequest, 'Validation step index is out of range' unless step_index.between?(0, steps.length - 1)
+      raise ActionController::BadRequest, I18n.t(:error_cosmosys_poris_run_index) unless step_index.between?(0, steps.length - 1)
       generator = RubyCodePreview.new(@project, user: User.current)
 
       runtime = RuntimeModel.new(@project, user: User.current)

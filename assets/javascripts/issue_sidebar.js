@@ -14,7 +14,7 @@
         if (!target.isConnected) return;
         app = viewer.createPorisViewerPanel('', target.querySelector('.poris-sidebar-viewer'), { compact: true, modelData });
       }).catch(function() {
-        error.textContent = 'No se pudo iniciar porisViewer.';
+        error.textContent = root.dataset.startError;
         error.hidden = false;
       });
     }
@@ -48,7 +48,7 @@
           mount(panel);
         }).catch(function() {
           if (current !== requestId) return;
-          error.textContent = 'No se pudo cargar el modelo PORIS.';
+          error.textContent = root.dataset.loadError;
           error.hidden = false;
         });
       });

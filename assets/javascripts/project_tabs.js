@@ -90,17 +90,17 @@
       log.replaceChildren();
       operations.forEach(function(operation) {
         var line = document.createElement('div');
-        var detail = operation.accepted ? (operation.result || 'accepted') : runner.dataset.failedLabel + ': ' + operation.reason;
+        var detail = operation.accepted ? (operation.result || runner.dataset.acceptedLabel) : runner.dataset.failedLabel + ': ' + operation.reason;
         line.textContent = operation.call + ' → ' + detail;
         log.appendChild(line);
       });
       if (unverified && result.query_reason) {
         var reason = document.createElement('div');
-        reason.textContent = (result.query_description || 'Query') + ' — ' + (result.query_expected || '') + ': ' + result.query_reason;
+        reason.textContent = (result.query_description || runner.dataset.queryLabel) + ' — ' + (result.query_expected || '') + ': ' + result.query_reason;
         log.appendChild(reason);
       } else if (result.query_description) {
         var queryResult = document.createElement('div');
-        queryResult.textContent = 'Query: ' + result.query_description + ' → ' + result.query_expected + ' (' + (result.query_result ? 'true' : 'false') + ')';
+        queryResult.textContent = runner.dataset.queryLabel + ': ' + result.query_description + ' → ' + result.query_expected + ' (' + (result.query_result ? runner.dataset.trueLabel : runner.dataset.falseLabel) + ')';
         log.appendChild(queryResult);
       }
       indicator.className = 'poris-validation-check poris-validation-result-' + result.status;

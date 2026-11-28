@@ -116,7 +116,7 @@ module CosmosysPoris
     def apply_operation(operation)
       op = operation.to_h.stringify_keys
       node = @items[op['node_id'].to_i]
-      return rejected(op, 'Unknown PORIS node') unless node && CONTAINER_KINDS.include?(node.cosmosys_item_kind_key)
+      return rejected(op, I18n.t(:error_cosmosys_poris_unknown)) unless node && CONTAINER_KINDS.include?(node.cosmosys_item_kind_key)
 
       case op['type']
       when 'set_mode'
@@ -126,7 +126,7 @@ module CosmosysPoris
       when 'invoke_command'
         invoke_command(node, op['command_id'])
       else
-        rejected(op, 'Unsupported PORIS operation')
+        rejected(op, I18n.t(:error_cosmosys_poris_unsupported))
       end
     end
 
@@ -136,7 +136,7 @@ module CosmosysPoris
     def invoke_command(node, requested_id)
       command = @commands[requested_id.to_i] if requested_id.to_s.match?(/\A\d+\z/)
       unless command && command.parent_issue_id == node.id
-        return rejected_for(node, 'invoke_command', requested_id, 'Command is not defined by this PORIS container')
+        return rejected_for(node, 'invoke_command', requested_id, I18n.t(:error_cosmosys_poris_command))
       end
 
       {
@@ -155,7 +155,7 @@ module CosmosysPoris
       candidates = eligible_modes(node)
       if requested == unknown_id(node.id)
         unless root?(node) || (allow_implicit_unknown && candidates.empty?)
-          return rejected_for(node, 'set_mode', requested, 'Unknown is only selectable by the root; child Unknown modes are implicit')
+          return rejected_for(node, 'set_mode', requested, I18n.t(:error_cosmosys_poris_implicit_unknown))
         end
 
         @state[node.id] = { 'mode_id' => unknown_id(node.id) }
@@ -166,7 +166,7 @@ module CosmosysPoris
 
       mode = @modes[requested.to_i] if requested.match?(/\A\d+\z/)
       unless mode && candidates.include?(mode.id)
-        return rejected_for(node, 'set_mode', requested, 'Mode is not eligible in the active parent mode')
+        return rejected_for(node, 'set_mode', requested, I18n.t(:error_cosmosys_poris_mode))
       end
 
       @state[node.id] ||= {}
@@ -181,7 +181,7 @@ module CosmosysPoris
       mode_targets = mode_target_ids(mode_id)
       value = @values[requested_id.to_i] if requested_id.to_s.match?(/\A\d+\z/)
       unless value && mode_targets.include?(value.id)
-        return rejected_for(node, 'set_value', requested_id, 'Value is not eligible in the active mode')
+        return rejected_for(node, 'set_value', requested_id, I18n.t(:error_cosmosys_poris_value))
       end
 
       previous_value_id = @state.dig(node.id, 'value_id').to_s
@@ -194,7 +194,7 @@ module CosmosysPoris
                   else
                     validated_data(value, data)
                   end
-      return rejected_for(node, 'set_value', requested_id, 'Value data is outside its permitted range') if converted == :invalid
+      return rejected_for(node, 'set_value', requested_id, I18n.t(:error_cosmosys_poris_data_range)) if converted == :invalid
 
       @state[node.id] ||= {}
       @state[node.id]['value_id'] = value.id.to_s
