@@ -19,9 +19,10 @@ module CosmosysPoris
       @baseline = baseline_for(@snapshot.fetch(:yaml))
       render json: {snapshot: @snapshot, baseline: @baseline} if request.format.json?
     rescue DraftEditor::Invalid, Timeout::Error => error
-      return render json: {error: error.message}, status: :unprocessable_entity if request.format.json?
+      message = draft_error_message(error)
+      return render json: {error: message}, status: :unprocessable_entity if request.format.json?
 
-      @error = error.message
+      @error = message
       render :show, status: :unprocessable_entity
     end
 
@@ -43,7 +44,7 @@ module CosmosysPoris
       end
       render json: result
     rescue DraftEditor::Invalid, Timeout::Error => error
-      render json: {error: error.message}, status: :unprocessable_entity
+      render json: {error: draft_error_message(error)}, status: :unprocessable_entity
     end
 
     def review
@@ -54,7 +55,7 @@ module CosmosysPoris
         token = confirmation.generate(confirmation_data(plan, application), expires_in: 15.minutes)
       end
       notices = plan.operations.filter_map do |operation|
-        "#{operation[:line]} — Borra el ítem de Redmine y sus datos asociados." if operation[:force]
+        I18n.t('cosmosys_poris.draft.errors.associated_data_notice', command: operation[:line]) if operation[:force]
       end
       keys = plan.operations.flat_map do |operation|
         operation[:edge]&.drop(1) || operation.values_at(:key, :parent).compact
@@ -81,7 +82,7 @@ module CosmosysPoris
         end
         application = DraftChangeApplication.new(@project, User.current, plan)
         unless confirmation.verified(params[:token].to_s) == confirmation_data(plan, application)
-          raise DraftEditor::Invalid, 'La confirmación ya no es válida. Vuelve a revisar el programa y los datos asociados.'
+          raise DraftEditor::Invalid, I18n.t('cosmosys_poris.draft.errors.confirmation_invalid')
         end
 
         application.apply!
@@ -91,18 +92,22 @@ module CosmosysPoris
           project_poris_draft_path(@project)
         end
       end
-      flash[:notice] = 'Se ha aplicado el programa PORIS.'
+      flash[:notice] = I18n.t('cosmosys_poris.draft.errors.applied')
       render json: {location: result}
     rescue DraftEditor::Invalid => error
       render json: {error: error.message}, status: :conflict
     rescue ActiveRecord::RecordNotFound, ActiveRecord::StaleObjectError
-      render json: {error: 'El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes.', stale: true},
+      render json: {error: I18n.t('cosmosys_poris.draft.errors.stale'), stale: true},
         status: :conflict
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::InvalidForeignKey, ActiveRecord::Deadlocked
-      render json: {error: 'El modelo cambió. Vuelve a revisar el borrador.'}, status: :conflict
+      render json: {error: I18n.t('cosmosys_poris.draft.errors.review_again')}, status: :conflict
     end
 
     private
+
+    def draft_error_message(error)
+      error.is_a?(Timeout::Error) ? I18n.t('cosmosys_poris.draft.errors.diagram_timeout') : error.message
+    end
 
     def current_draft
       @selection_versions = []
@@ -134,7 +139,7 @@ module CosmosysPoris
     def change_plan(check_baseline: true, forced_drops: params.fetch(:forced_drops, []))
       baseline = current_draft.yaml
       if check_baseline && baseline_for(baseline) != params[:baseline]
-        raise StaleDraft, 'El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes.'
+        raise StaleDraft, I18n.t('cosmosys_poris.draft.errors.stale')
       end
 
       DraftChangePlan.new(baseline, params[:yaml], forced_drops: forced_drops)
@@ -158,7 +163,7 @@ module CosmosysPoris
 
         candidates.concat(entry.fetch(:children))
       end
-      raise DraftEditor::Invalid, 'El contenedor inmediato no está disponible en la selección.'
+      raise DraftEditor::Invalid, I18n.t('cosmosys_poris.draft.errors.container_unavailable')
     end
 
     def load_source
@@ -173,7 +178,7 @@ module CosmosysPoris
       return if @draft_source
 
       if %w[review apply].include?(action_name)
-        raise StaleDraft, 'El ítem de partida ya no está disponible.'
+        raise StaleDraft, I18n.t('cosmosys_poris.draft.errors.source_unavailable')
       end
       raise ActiveRecord::RecordNotFound
     end

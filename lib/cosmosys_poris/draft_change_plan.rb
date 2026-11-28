@@ -17,7 +17,7 @@ module CosmosysPoris
       dropped_ids = (initial.items.keys - final.items.keys).map { |key| initial.items.fetch(key)['source_id'] }
       unless forced_drops.is_a?(Array) && forced_drops.size <= dropped_ids.size &&
              forced_drops.all? { |id| id.is_a?(Integer) && dropped_ids.include?(id) }
-        raise Invalid, 'El borrado forzado debe identificar ítems persistidos que se retiren en el programa.'
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.invalid_forced_drop')
       end
       @forced_drops = forced_drops.uniq.sort
       @operations = build_operations
@@ -34,24 +34,24 @@ module CosmosysPoris
     end
 
     def validate_delta!
-      raise Invalid, 'El programa no admite cambios en los proyectos del borrador.' unless initial.projects == final.projects
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.changed_projects') unless initial.projects == final.projects
 
       final.items.each do |key, row|
         old = initial.items[key]
         if old&.fetch('subject') != row['subject'] && (row['subject'].length > 255 || row['subject'].match?(/[\r\n]/))
-          raise Invalid, "#{key}: el título debe tener como máximo 255 caracteres y ocupar una línea."
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.invalid_program_title', key: key)
         end
         if old
           if old.except(*EDITABLE, 'fields') != row.except(*EDITABLE, 'fields') || extra_fields(old) != extra_fields(row)
-            raise Invalid, "#{key}: el programa sólo admite título, padre y configuración de valor."
+            raise Invalid, I18n.t('cosmosys_poris.draft.errors.unsupported_attributes', key: key)
           end
         elsif (row.keys - NEW_FIELDS).any? || extra_fields(row).any?
-          raise Invalid, "#{key}: un ítem nuevo debe obtener su identidad de cosmoSys."
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.new_item_identity', key: key)
         elsif row['parent'].nil? && row['type'] != 'system'
-          raise Invalid, "#{key}: sólo un sistema nuevo puede ser raíz."
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.new_root_system', key: key)
         end
         if row['parent'] && final.items.fetch(row['parent'])['project'] != row['project'] && old&.fetch('parent', nil) != row['parent']
-          raise Invalid, "#{key}: el padre pertenece a otro proyecto."
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.parent_project', key: key)
         end
       end
     end
@@ -71,7 +71,7 @@ module CosmosysPoris
         next unless %w[min default max].include?(field)
 
         number = BigDecimal(value.to_s)
-        raise Invalid, 'Los rangos admiten hasta seis decimales.' unless number == number.round(6)
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.decimal_precision') unless number == number.round(6)
         fields[field] = number.to_s('F')
       end
       fields
@@ -83,9 +83,9 @@ module CosmosysPoris
         from, to = row.values_at('from', 'to')
         from, to = [from, to].sort if type == 'relates'
         key = [type, from, to]
-        raise Invalid, "Relación repetida entre #{from} y #{to}." if index.key?(key)
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.duplicate_relation', from: from, to: to) if index.key?(key)
         if row.key?('delay') && (type != 'precedes' || !row['delay'].between?(-2_147_483_648, 2_147_483_647))
-          raise Invalid, "Prioridad inválida entre #{from} y #{to}."
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.invalid_priority', from: from, to: to)
         end
         index[key] = type == 'precedes' ? row.fetch('delay', 0) : nil
       end
@@ -152,7 +152,7 @@ module CosmosysPoris
       valid_fields = {'enum' => [], 'text' => %w[default_text], 'float' => %w[min default max]}
       if (value.keys - ['value_kind'] - valid_fields.fetch(value.fetch('value_kind'))).any? ||
          value.fetch('default_text', '').match?(/[\r\n]/)
-        raise Invalid, "#{key}: la configuración del valor debe corresponder a su tipo y ocupar una línea."
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.invalid_value', key: key)
       end
 
       line = case value.fetch('value_kind')

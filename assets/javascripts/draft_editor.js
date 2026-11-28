@@ -1,6 +1,8 @@
 const root = document.getElementById('poris-draft-editor')
 
 if (root) {
+  const messages = JSON.parse(root.querySelector('[data-poris-draft-messages]').textContent)
+  const t = (key, values = {}) => messages[key].replace(/%\{(\w+)\}/g, (_, name) => String(values[name]))
   const find = (name) => root.querySelector(`[data-draft-${name}]`)
   const graph = find('graph')
   const yaml = find('yaml')
@@ -55,13 +57,12 @@ if (root) {
       credentials: 'same-origin',
       headers,
       body: JSON.stringify(payload)
-    })
-    if (!response.headers.get('Content-Type')?.includes('application/json')) {
-      throw new Error(`La solicitud falló (HTTP ${response.status}).`)
-    }
-    const result = await response.json()
+    }).catch(() => { throw new Error(t('network_error')) })
+    const httpError = () => new Error(t('http_error', { status: response.status }))
+    if (!response.headers.get('Content-Type')?.includes('application/json')) throw httpError()
+    const result = await response.json().catch(() => { throw httpError() })
     if (!response.ok) {
-      throw Object.assign(new Error(result.error), {
+      throw Object.assign(result.error ? new Error(result.error) : httpError(), {
         relations: result.relations, issueUrl: result.issue_url, suggestedCommand: result.suggested_command, stale: result.stale
       })
     }
@@ -133,7 +134,7 @@ if (root) {
     sequence.forEach((change, index) => {
       const row = document.createElement('span')
       const context = change.focus ? `${change.focus.label} › ` : ''
-      const status = index < applied ? 'Rehecha' : index === applied && failed ? 'Fallida' : 'Pendiente'
+      const status = index < applied ? t('replayed') : index === applied && failed ? t('failed') : t('pending')
       const target = change.target?.csid || aliases.get(change.target?.key)
       const command = index >= applied && target
         ? [change.prefix, target, change.suffix].filter((part) => part != null).join(' ')
@@ -157,7 +158,7 @@ if (root) {
     setBusy(true)
     recovery.hidden = false
     reload.hidden = true
-    recoveryStatus.textContent = 'Recargando la selección…'
+    recoveryStatus.textContent = t('reloading')
     const sequence = changes.slice()
     const aliases = new Map()
     let applied = 0
@@ -177,7 +178,7 @@ if (root) {
         const node = reference.sourceId
           ? state.nodes.find((candidate) => candidate.source_id === reference.sourceId)
           : state.nodes.find((candidate) => candidate.key === aliases.get(reference.key))
-        if (!node) throw new Error(`El ítem ${reference.label} ya no está en la selección.`)
+        if (!node) throw new Error(t('missing_item', { item: reference.label }))
         return node.key
       }
       for (const change of sequence) {
@@ -193,13 +194,13 @@ if (root) {
         state = next
         applied += 1
       }
-      recoveryStatus.textContent = `El modelo cambió y se ha recargado. Órdenes rehechas: ${applied} de ${sequence.length}. Revisa los cambios.`
+      recoveryStatus.textContent = t('recovery_complete', { applied, total: sequence.length })
       showReplay(sequence, applied, aliases, false)
     } catch (error) {
       if (!fresh || error.stale) reload.hidden = false
       recoveryStatus.textContent = fresh
-        ? `El modelo cambió. Órdenes rehechas: ${applied} de ${sequence.length}. ${error.message} Puedes corregir el borrador y copiar las órdenes pendientes.`
-        : `No se pudo recargar la selección. ${error.message} Tu borrador sigue abierto.`
+        ? t('recovery_partial', { applied, total: sequence.length, error: error.message })
+        : t('recovery_failed', { error: error.message })
       showReplay(sequence, applied, aliases, fresh)
     } finally {
       render()
@@ -220,7 +221,7 @@ if (root) {
     const notices = find('notices')
     const blockers = find('blockers')
     program.hidden = aliases.hidden = notices.hidden = blockers.hidden = true
-    reviewStatus.textContent = 'Calculando cambios…'
+    reviewStatus.textContent = t('calculating')
     preflight.hidden = false
     const payload = {
       baseline: root.dataset.baseline,
@@ -230,8 +231,8 @@ if (root) {
     try {
       const result = await request(root.dataset.reviewUrl, payload)
       reviewStatus.textContent = result.program.length
-        ? `${result.program.length} operaciones en orden de ejecución.`
-        : 'El borrador no tiene cambios netos.'
+        ? t(result.program.length === 1 ? 'operations_one' : 'operations_other', { count: result.program.length })
+        : t('no_changes')
       program.textContent = result.program.join('\n')
       program.hidden = result.program.length === 0
       fillList(aliases.querySelector('ul'), result.aliases)
@@ -255,8 +256,8 @@ if (root) {
   apply.addEventListener('click', async () => {
     if (busy || !confirmation) return
     const message = confirmation.forced_drops.length
-      ? '¿Aplicar el programa y borrar definitivamente los ítems marcados con --force y sus datos asociados?'
-      : '¿Aplicar este programa al modelo PORIS?'
+      ? t('confirm_force')
+      : t('confirm_apply')
     if (!window.confirm(message)) return
     setBusy(true)
     try {
@@ -289,17 +290,18 @@ if (root) {
       link.target = '_blank'
       link.rel = 'noopener'
       if (details.suggestedCommand) {
-        link.textContent = 'ítem'
-        line.append('Puedes consultar los detalles del ', link, '.')
+        link.textContent = t('issue')
+        const [before, after] = messages.issue_details.split('%{link}')
+        line.append(before, link, after)
       } else {
-        link.textContent = 'Consultar la ficha del ítem (otra pestaña)'
+        link.textContent = t('issue_link')
         line.append(link)
       }
       row.append(line)
     }
     if (details?.suggestedCommand) {
       const instruction = document.createElement('div')
-      instruction.textContent = 'Si estás seguro de querer borrar el ítem y sus datos asociados, repite la orden con este comando:'
+      instruction.textContent = t('force_instruction')
       const block = document.createElement('pre')
       const code = document.createElement('code')
       code.textContent = details.suggestedCommand
@@ -353,7 +355,7 @@ if (root) {
     if (key && !nodes.has(key)) return
     state.focus = key
     const node = nodes.get(key)
-    find('prompt').textContent = node ? `${key} ›` : 'Orden'
+    find('prompt').textContent = node ? `${key} ›` : t('command')
     const precedences = state.relations.filter((row) => row.type === 'precedes')
     const predecessors = precedences.filter((row) => row.to === key).map((row) => row.from)
     const successors = precedences.filter((row) => row.from === key).map((row) => row.to)
@@ -364,22 +366,22 @@ if (root) {
       .flatMap((row) => row.from === key ? [row.to] : row.to === key ? [row.from] : [])
     const children = state.nodes.filter((child) => child.parent === key).map((child) => child.key)
     const details = [
-      ...neighborList('Padre', node?.parent ? [node.parent] : []),
-      ...neighborList('Hijos', key ? children : []),
-      ...neighborList('Vecinos', neighbors),
-      ...neighborList('Predecesores', predecessors),
-      ...neighborList('Sucesores', successors),
-      ...neighborList('Bloqueado por', blockers),
-      ...neighborList('Bloquea a', blocked)
+      ...neighborList(t('parent'), node?.parent ? [node.parent] : []),
+      ...neighborList(t('children'), key ? children : []),
+      ...neighborList(t('neighbors'), neighbors),
+      ...neighborList(t('predecessors'), predecessors),
+      ...neighborList(t('successors'), successors),
+      ...neighborList(t('blocked_by'), blockers),
+      ...neighborList(t('blocks'), blocked)
     ]
     const scope = find('neighbors')
     scope.replaceChildren()
     if (node) {
       const label = document.createElement('p')
-      label.textContent = [key, node.title, node.boundary && 'Frontera'].filter(Boolean).join(' · ')
+      label.textContent = [key, node.title, node.boundary && t('boundary')].filter(Boolean).join(' · ')
       scope.append(label, ...details)
     } else {
-      scope.textContent = 'Selecciona un nodo.'
+      scope.textContent = t('select_node')
     }
     for (const element of root.querySelectorAll('[data-node-key]')) {
       element.setAttribute('aria-pressed', String(element.dataset.nodeKey === key))
@@ -401,12 +403,14 @@ if (root) {
   function renderGraph() {
     const position = { left: graph.scrollLeft, top: graph.scrollTop }
     if (!state.svg) {
-      graph.textContent = 'Añade un sistema para empezar.'
+      graph.textContent = t('empty_graph')
       return
     }
     // The server uses the same SVG allowlist as the published YAML diagrams.
     graph.innerHTML = state.svg
-    graph.querySelector('svg')?.setAttribute('role', 'group')
+    const svg = graph.querySelector('svg')
+    svg?.setAttribute('role', 'group')
+    svg?.setAttribute('aria-label', t('diagram'))
     const byId = new Map(state.nodes.map((node) => [String(node.id), node]))
     for (const group of graph.querySelectorAll('g.node, g.cluster')) {
       const title = group.querySelector(':scope > title')
@@ -444,7 +448,7 @@ if (root) {
       if (revision !== viewerRevision) return
       viewer = createPorisViewerPanel('', panel, { modelData: state.model, compact: true, simulation: true })
     } catch {
-      if (revision === viewerRevision) panel.textContent = 'No se pudo iniciar el visor del borrador.'
+      if (revision === viewerRevision) panel.textContent = t('viewer_failed')
     }
   }
 
@@ -478,7 +482,7 @@ if (root) {
     }
     resetPreflight()
     render()
-    writeLog('Cambio deshecho.')
+    writeLog(t('undone'))
   }
 
   input.addEventListener('keydown', (event) => {
@@ -554,21 +558,21 @@ if (root) {
   function downloadName(extension) {
     const node = firstRoot(state) || originalRoot
     const name = (node?.csid || node?.title || '').replace(/[<>:"/\\|?*\p{Cc}]/gu, '_').trim().replace(/[. ]+$/, '')
-    return `${name || 'borrador'}.${extension}`
+    return `${name || t('filename')}.${extension}`
   }
 
   find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', downloadName('poris')))
   downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', downloadName('poris.cmd')))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
-      if (!downloadProgram.disabled && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
+      if (!downloadProgram.disabled && !window.confirm(t('confirm_discard'))) event.preventDefault()
     })
   }
   document.querySelector('[data-poris-draft-back]')?.addEventListener('click', (event) => {
     if (!log.children.length && downloadProgram.disabled) return
     const message = history.length
-      ? '¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola.'
-      : '¿Seguro que quieres volver al ítem? Se perderá el historial de la consola.'
+      ? t('confirm_back_changes')
+      : t('confirm_back_history')
     if (!window.confirm(message)) event.preventDefault()
   })
   render()

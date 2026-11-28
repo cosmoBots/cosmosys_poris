@@ -55,9 +55,9 @@ module CosmosysPoris
     end
 
     def execute(line)
-      raise Invalid, 'Escribe una sola orden de hasta 2048 caracteres.' unless line.is_a?(String) && line.length <= 2048 && !line.match?(/[\r\n]/)
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.single_command') unless line.is_a?(String) && line.length <= 2048 && !line.match?(/[\r\n]/)
       verb, args = line.strip.split(/\s+/, 2)
-      raise Invalid, 'Falta la orden.' unless verb
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.missing_command') unless verb
       @replay = {command: line, focus: @focus}
       case verb
       when 'cd'
@@ -75,7 +75,7 @@ module CosmosysPoris
         item = editable!
         target = resolve(args)
         destination = editable!(@items.fetch(target))
-        raise Invalid, 'El destino pertenece a otro proyecto del borrador.' if item['project'] != destination['project']
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.destination_project') if item['project'] != destination['project']
         item['parent'] = target
         @replay.merge!(target: target, prefix: 'move')
       when *RELATION_OPERATORS.keys
@@ -85,7 +85,7 @@ module CosmosysPoris
       when 'range', 'text', 'enum'
         configure_value(verb, args)
       when 'drop'
-        raise Invalid, 'Usa drop o drop --force.' if args && args != '--force'
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.drop_syntax') if args && args != '--force'
 
         source_id = editable!['source_id']
         force = args == '--force'
@@ -93,7 +93,7 @@ module CosmosysPoris
         drop
         @replay[:forced_drop] = source_id if force && source_id
       else
-        raise Invalid, "Orden desconocida: #{verb}."
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.unknown_command', verb: verb)
       end
       snapshot.merge(replay: @replay)
     end
@@ -132,32 +132,32 @@ module CosmosysPoris
     end
 
     def resolve(ref)
-      raise Invalid, 'Indica un alias, csid o título.' if ref.blank?
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.missing_reference') if ref.blank?
       return ref if @items.key?(ref)
 
       matches = @items.select { |_, row| [row['csid'], row['subject']].compact.any? { |name| name.casecmp?(ref) } }
-      raise Invalid, "Referencia ambigua: #{ref}. Usa el alias." if matches.size > 1
-      matches.keys.first || raise(Invalid, "Nodo desconocido: #{ref}.")
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.ambiguous_reference', ref: ref) if matches.size > 1
+      matches.keys.first || raise(Invalid, I18n.t('cosmosys_poris.draft.errors.unknown_node', ref: ref))
     end
 
     def title!(title)
-      raise Invalid, 'El título debe tener entre 1 y 255 caracteres.' unless title.present? && title.length <= 255
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.title_length') unless title.present? && title.length <= 255
       title
     end
 
     def focused!
-      @items[@focus] || raise(Invalid, 'Selecciona un nodo.')
+      @items[@focus] || raise(Invalid, I18n.t('cosmosys_poris.draft.errors.select_node'))
     end
 
     def editable!(item = focused!)
-      raise Invalid, 'El nodo está en la frontera de la selección.' if item['boundary']
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.boundary') if item['boundary']
       item
     end
 
     def add(prefix, title, parent:)
       type = TYPES[prefix]
-      raise Invalid, 'Usa add s|p|m|v|c|i Título.' unless type
-      raise Invalid, 'La raíz debe ser un sistema.' if parent.nil? && type != 'system'
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.add_syntax') unless type
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.root_system') if parent.nil? && type != 'system'
       project = parent ? editable!(@items.fetch(parent)).fetch('project') : @data.fetch('projects').keys.first
       row = {'type' => type, 'project' => project, 'subject' => title!(title)}
       row['parent'] = parent if parent
@@ -172,7 +172,7 @@ module CosmosysPoris
       if type == 'precedes'
         ref, priority = args.to_s.split(/\s+/, 2)
         delay = Integer(priority, exception: false) if priority
-        raise Invalid, 'La prioridad debe ser un entero.' if priority && !delay
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.integer_priority') if priority && !delay
       else
         ref = args
       end
@@ -186,22 +186,22 @@ module CosmosysPoris
       editable!
       operator, ref = args.to_s.split(/\s+/, 2)
       type = RELATION_OPERATORS[operator]
-      raise Invalid, 'Usa break -|->>|-> alias.' unless type
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.break_syntax') unless type
       target = resolve(ref)
       removed = @relations.reject! { |row| row.values_at('from', 'to', 'type') == [@focus, target, type] }
-      raise Invalid, 'No existe esa relación saliente.' unless removed
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.relation_missing') unless removed
       @replay.merge!(target: target, prefix: "break #{operator}")
     end
 
     def configure_value(verb, args)
       item = editable!
-      raise Invalid, 'Selecciona un nodo de tipo valor.' unless ModelYamlDialect.kind(item) == 'poris_value'
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.select_value') unless ModelYamlDialect.kind(item) == 'poris_value'
       fields = item.fetch('fields', {}).reject do |key, _|
         VALUE_FIELDS.include?(key.delete_prefix('pr_'))
       end
       if verb == 'range'
         numbers = args.to_s.split(/\s+/)
-        raise Invalid, 'Usa range mínimo defecto máximo.' unless numbers.size == 3
+        raise Invalid, I18n.t('cosmosys_poris.draft.errors.range_syntax') unless numbers.size == 3
         fields.merge!(%w[min default max].zip(numbers).to_h)
         fields['value_kind'] = 'float'
       elsif verb == 'text'
@@ -215,7 +215,7 @@ module CosmosysPoris
 
     def drop
       item = editable!
-      raise Invalid, 'Retira primero los hijos y las relaciones del nodo.' if @items.values.any? { |row| row['parent'] == @focus } ||
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.drop_non_leaf') if @items.values.any? { |row| row['parent'] == @focus } ||
         @relations.any? { |row| row.values_at('from', 'to').include?(@focus) }
 
       @data['diagram'].delete('focus') if @data.dig('diagram', 'focus') == @focus
@@ -224,7 +224,7 @@ module CosmosysPoris
     end
 
     def require_no_arguments(args)
-      raise Invalid, 'Esta orden no lleva argumentos.' if args
+      raise Invalid, I18n.t('cosmosys_poris.draft.errors.no_arguments') if args
     end
 
     def viewer_model(preview)

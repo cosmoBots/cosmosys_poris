@@ -24,7 +24,7 @@ module CosmosysPoris
 
     def blockers
       return [] if @plan.operations.empty?
-      return ['Inicia sesión con permisos de edición para aplicar el programa.'] unless @user.logged?
+      return [I18n.t('cosmosys_poris.draft.errors.login_to_apply')] unless @user.logged?
 
       @plan.operations.flat_map do |operation|
         problem = operation_blocker(operation)
@@ -85,41 +85,41 @@ module CosmosysPoris
     def operation_blocker(operation)
       key, parent, action = operation.values_at(:key, :parent, :action)
       targets = operation[:edge]&.drop(1) || [key, parent].compact
-      return 'Hay ítems fuera del ámbito editable del proyecto.' unless targets.all? { |target| editable_scope?(target) }
+      return I18n.t('cosmosys_poris.draft.errors.outside_scope') unless targets.all? { |target| editable_scope?(target) }
       if (parent || action == :move) && !@user.allowed_to?(:manage_subtasks, @project)
-        return 'Falta permiso para gestionar subítems.'
+        return I18n.t('cosmosys_poris.draft.errors.manage_children')
       end
 
       issue = @items[key]
       case action
       when :add
         tracker = @trackers[operation.fetch(:type)]
-        return 'El tipo no tiene un tracker activo con estado inicial en el proyecto.' unless tracker&.default_status
+        return I18n.t('cosmosys_poris.draft.errors.inactive_tracker') unless tracker&.default_status
         unless @user.allowed_to?(:add_issues, @project) && @creatable_tracker_ids.include?(tracker.id)
-          return 'Falta permiso para crear este tipo de ítem.'
+          return I18n.t('cosmosys_poris.draft.errors.create_item')
         end
       when :move, :rename, :value
         if issue
-          return 'Falta permiso para editar el ítem.' unless issue.attributes_editable?(@user)
+          return I18n.t('cosmosys_poris.draft.errors.edit_item') unless issue.attributes_editable?(@user)
 
           fields = case action
                    when :move then ['parent_issue_id']
                    when :rename then ['subject']
                    when :value then operation.fetch(:attributes).keys
                    end
-          return 'El tracker o el flujo de trabajo restringen la edición de esos campos.' if
+          return I18n.t('cosmosys_poris.draft.errors.restricted_fields') if
             (fields - issue.safe_attribute_names(@user)).any?
         end
       when :drop
-        return 'Falta permiso para borrar el ítem.' unless issue.deletable?(@user)
+        return I18n.t('cosmosys_poris.draft.errors.delete_item') unless issue.deletable?(@user)
         if issue.cosmosys_item_kind.value(:physical_delete_policy, issue) == 'admin_only' && !@user.admin?
-          return 'Este tipo reserva el borrado físico a administradores.'
+          return I18n.t('cosmosys_poris.draft.errors.admin_delete')
         end
       when :unlink, :priority, :link
-        return 'Falta permiso para gestionar relaciones.' unless @user.allowed_to?(:manage_issue_relations, @project)
+        return I18n.t('cosmosys_poris.draft.errors.manage_relations') unless @user.allowed_to?(:manage_issue_relations, @project)
         relation = @relations.find { |row| edge_for(row) == operation[:edge] }
         if action != :link && !relation&.deletable?(@user)
-          return 'La relación ha cambiado o no se puede editar.'
+          return I18n.t('cosmosys_poris.draft.errors.relation_changed')
         end
       end
       nil
@@ -137,20 +137,20 @@ module CosmosysPoris
     def drop_blockers(issue, detached, unlinks, relations, force:, describe: false)
       problems = []
       if Issue.where(parent_id: issue.id).pluck(:id).any? { |id| !detached.include?(@initial_keys_by_id[id]) }
-        problems << {message: 'Quedan hijos sin mover o retirar de forma explícita.'}
+        problems << {message: I18n.t('cosmosys_poris.draft.errors.children_remaining')}
       end
       remaining = relations.select { |relation| incident?(relation, issue) && !unlinks.include?(edge_for(relation)) }
       problems << relation_blocker(issue, remaining, describe: describe) if remaining.any?
 
       if issue.cosmosys_defines_project_data?
-        problems << {message: 'El ítem define datos de proyecto y debe gestionarse desde su ficha.'}
+        problems << {message: I18n.t('cosmosys_poris.draft.errors.project_data')}
       end
 
       if force && !architecture_data_editable?(issue)
-        problems << {message: 'Falta permiso para gestionar los enlaces de arquitectura del ítem.', issue_id: issue.id}
+        problems << {message: I18n.t('cosmosys_poris.draft.errors.manage_architecture'), issue_id: issue.id}
       elsif !force && associated_data(issue).any? { |_, scope| scope.exists? }
         problem = {
-          message: 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).',
+          message: I18n.t('cosmosys_poris.draft.errors.associated_data'),
           issue_id: issue.id
         }
         if describe && problems.empty? && operation_blocker(action: :drop, key: @initial_keys_by_id.fetch(issue.id)).nil? &&
@@ -163,19 +163,19 @@ module CosmosysPoris
     end
 
     def relation_blocker(issue, remaining, describe:)
-      return {message: 'Quedan relaciones sin retirar de forma explícita.'} unless describe
+      return {message: I18n.t('cosmosys_poris.draft.errors.relations_remaining')} unless describe
 
       outside = remaining.any? { |relation| !edge_for(relation)&.drop(1)&.all? { |key| editable_scope?(key) } }
       message = if outside
-                  'No puedes retirar el nodo desde este borrador porque tiene relaciones con ítems fuera del ámbito editable.'
+                  I18n.t('cosmosys_poris.draft.errors.external_relations')
                 elsif remaining.any? { |relation| !DraftEditor::RELATION_TYPES.include?(relation.relation_type) }
-                  'No puedes retirar el nodo desde este borrador porque tiene relaciones que la consola no puede editar.'
+                  I18n.t('cosmosys_poris.draft.errors.unsupported_relations')
                 else
-                  'Retira primero las relaciones del nodo.'
+                  I18n.t('cosmosys_poris.draft.errors.remove_relations')
                 end
       visible = remaining.select { |relation| relation.visible?(@user) && relation.issue_from && relation.issue_to }
       descriptions = visible.map { |relation| describe_relation(relation) }
-      descriptions << 'Hay relaciones que tu cuenta no puede consultar.' if visible.size < remaining.size
+      descriptions << I18n.t('cosmosys_poris.draft.errors.hidden_relations') if visible.size < remaining.size
       {message: message, relations: descriptions, issue_id: issue.id}
     end
 
@@ -183,10 +183,13 @@ module CosmosysPoris
       from, to = [relation.issue_from, relation.issue_to].map do |item|
         label = [item.csid, item.subject].compact.join(' · ')
         key = @initial_keys_by_id[item.id]
-        key && editable_scope?(key) ? label : "#{label} (fuera del ámbito editable)"
+        key && editable_scope?(key) ? label : I18n.t('cosmosys_poris.draft.errors.external_label', label: label)
       end
       operator = DraftChangePlan::OPERATORS[relation.relation_type]
-      operator ? "#{from} #{operator} #{to}" : "#{from} → #{to} (#{relation.relation_type})"
+      return "#{from} #{operator} #{to}" if operator
+
+      label = I18n.t(relation.label_for(relation.issue_from), default: relation.relation_type)
+      "#{from} → #{to} (#{label})"
     end
 
     def associated_data(issue)
