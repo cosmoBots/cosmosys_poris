@@ -150,11 +150,13 @@ module CosmosysPoris
         problems << {message: 'Falta permiso para gestionar los enlaces de arquitectura del ítem.', issue_id: issue.id}
       elsif !force && associated_data(issue).any? { |_, scope| scope.exists? }
         message = 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).'
+        problem = {message: message, issue_id: issue.id}
         if describe && problems.empty? && operation_blocker(action: :drop, key: @initial_keys_by_id.fetch(issue.id)).nil? &&
            architecture_data_editable?(issue)
-          message += ' Consulta la ficha y, si quieres borrar el ítem y sus datos asociados, repite la orden con drop --force.'
+          message << ' Consulta la ficha. Si quieres borrar el ítem y sus datos asociados, repite la orden con este comando.'
+          problem[:suggested_command] = 'drop --force'
         end
-        problems << {message: message, issue_id: issue.id}
+        problems << problem
       end
       problems
     end

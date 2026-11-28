@@ -37,6 +37,7 @@ module CosmosysPoris
           issue_id = pending.filter_map { |problem| problem[:issue_id] }.first
           return render json: {error: pending.pluck(:message).join(' '),
                                relations: pending.flat_map { |problem| Array(problem[:relations]) },
+                               suggested_command: pending.pluck(:suggested_command).compact.first,
                                issue_url: issue_id && issue_path(issue_id)}, status: :unprocessable_entity
         end
       end

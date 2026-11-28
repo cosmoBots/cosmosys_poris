@@ -55,7 +55,7 @@ if (root) {
     const result = await response.json()
     if (!response.ok) {
       throw Object.assign(new Error(result.error), {
-        relations: result.relations, issueUrl: result.issue_url, stale: result.stale
+        relations: result.relations, issueUrl: result.issue_url, suggestedCommand: result.suggested_command, stale: result.stale
       })
     }
     return result
@@ -242,12 +242,21 @@ if (root) {
       row.append(relations)
     }
     if (details?.issueUrl) {
+      const line = document.createElement('div')
       const link = document.createElement('a')
       link.href = details.issueUrl
       link.target = '_blank'
       link.rel = 'noopener'
       link.textContent = 'Consultar la ficha del ítem (otra pestaña)'
-      row.append(link)
+      line.append(link)
+      row.append(line)
+    }
+    if (details?.suggestedCommand) {
+      const block = document.createElement('pre')
+      const code = document.createElement('code')
+      code.textContent = details.suggestedCommand
+      block.append(code)
+      row.append(block)
     }
     log.append(row)
     while (log.children.length > 100) log.firstElementChild.remove()
