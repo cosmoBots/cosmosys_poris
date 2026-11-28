@@ -17,7 +17,7 @@
 .poris-draft-graph { overflow: auto; min-height: 22rem; max-height: 60vh; }
 .poris-draft-graph svg { max-width: none !important; }
 .poris-draft-graph [data-node-key] { cursor: pointer; }
-.poris-draft-graph [data-node-key]:focus-visible {
+.poris-draft-graph [data-node-key]:focus {
   outline: 1px solid #000;
   outline-offset: 3px;
 }
