@@ -48,7 +48,7 @@
           <form data-draft-command>
             <label for="poris-draft-order" data-draft-prompt>Orden</label>
             <input id="poris-draft-order" name="command" type="text" maxlength="2048"
-                   placeholder="add s Observatorio" autocomplete="off" spellcheck="false">
+                   placeholder="add s &lt;Nombre del ítem a crear&gt;" autocomplete="off" spellcheck="false">
             <div class="poris-draft-command-actions">
               <button type="submit">Ejecutar</button>
               <button type="button" data-draft-undo disabled>Deshacer</button>
@@ -57,20 +57,28 @@
           <details>
             <summary>Ejemplos</summary>
             <p>En el campo de órdenes, usa ↑ y ↓ para recorrer los comandos enviados.</p>
+            <p>Sustituye lo que aparece entre <code>&lt;</code> y <code>&gt;</code> por tus datos y escribe la orden sin esos signos.</p>
+            <p>Para referirte a un nodo puedes usar cualquiera de estos identificadores.</p>
+            <ul>
+              <li>Su ID corto en el diagrama, como <code>s1</code> o <code>m1</code>.</li>
+              <li>Su csID, si lo tiene, como <code>pTEL-0010</code>.</li>
+              <li>Su nombre, si es único en el borrador.</li>
+            </ul>
+            <p>Pasa el ratón sobre un nodo del diagrama para ver su ID corto y su csID, si lo tiene.</p>
             <dl class="poris-draft-help">
-              <dt><code>cd s1</code></dt><dd>Cambia el foco por alias, csid o título inequívoco.</dd>
-              <dt><code>add m Modo de observación</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
-              <dt><code>root Observatorio</code></dt><dd>Añade un sistema raíz.</dd>
-              <dt><code>name Nuevo título</code></dt><dd>Cambia el título del nodo seleccionado.</dd>
-              <dt><code>move s2</code></dt><dd>Mueve el nodo seleccionado bajo s2.</dd>
+              <dt><code>cd &lt;nodo&gt;</code></dt><dd>Pone el foco en ese nodo.</dd>
+              <dt><code>add &lt;tipo&gt; &lt;Nombre del ítem a crear&gt;</code></dt><dd>Añade un hijo al nodo seleccionado. Tipos <code>s p m v c i</code>.</dd>
+              <dt><code>root &lt;Nombre del ítem a crear&gt;</code></dt><dd>Añade un sistema raíz.</dd>
+              <dt><code>name &lt;Nombre nuevo&gt;</code></dt><dd>Cambia el nombre del nodo seleccionado.</dd>
+              <dt><code>move &lt;nuevo padre&gt;</code></dt><dd>Mueve el nodo seleccionado bajo otro nodo.</dd>
               <dt><code>drop</code></dt><dd>Retira el nodo seleccionado si no tiene hijos ni relaciones.</dd>
               <dt><code>drop --force</code></dt><dd>Incluye el borrado del ítem y sus datos asociados en el programa de Hágase.</dd>
-              <dt><code>- p1</code></dt><dd>Relaciona el nodo seleccionado con p1.</dd>
-              <dt><code>-&gt; v1 10</code></dt><dd>Añade una precedencia desde el nodo seleccionado hasta v1. La prioridad 10 es opcional.</dd>
-              <dt><code>-&gt;&gt; i2</code></dt><dd>Hace que el nodo seleccionado bloquee a i2. Ambos ítems deben ser de perfiles ajenos a PORIS.</dd>
-              <dt><code>break -&gt; v1</code></dt><dd>Retira esa relación saliente.</dd>
-              <dt><code>range -10 0 10</code></dt><dd>Configura el valor seleccionado con mínimo −10, valor inicial 0 y máximo 10.</dd>
-              <dt><code>text Valor inicial</code></dt><dd>Configura el valor seleccionado como texto con ese contenido inicial.</dd>
+              <dt><code>- &lt;nodo&gt;</code></dt><dd>Relaciona el nodo seleccionado con el indicado.</dd>
+              <dt><code>-&gt; &lt;nodo&gt;</code></dt><dd>Añade una precedencia saliente. Puedes añadir un entero al final para indicar la prioridad. Si el nombre contiene espacios, usa el ID corto o el csID.</dd>
+              <dt><code>-&gt;&gt; &lt;nodo&gt;</code></dt><dd>Hace que el nodo seleccionado bloquee al indicado. Ambos ítems deben ser de perfiles ajenos a PORIS.</dd>
+              <dt><code>break &lt;operador&gt; &lt;nodo&gt;</code></dt><dd>Retira la relación saliente del tipo indicado con <code>-</code>, <code>-&gt;</code> o <code>-&gt;&gt;</code>.</dd>
+              <dt><code>range &lt;mínimo&gt; &lt;valor inicial&gt; &lt;máximo&gt;</code></dt><dd>Configura el rango y el valor inicial del nodo seleccionado.</dd>
+              <dt><code>text &lt;Texto inicial&gt;</code></dt><dd>Configura el valor seleccionado como texto con ese contenido inicial.</dd>
               <dt><code>enum</code></dt><dd>Configura el valor seleccionado como enumerado.</dd>
             </dl>
           </details>
