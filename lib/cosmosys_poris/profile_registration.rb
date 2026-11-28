@@ -3,6 +3,14 @@ require_dependency File.expand_path('../../../cosmosys/lib/cosmosys/project_prof
 
 module CosmosysPoris
   module ProfileRegistration
+    TRACKERS = [
+      { key: 'poris_sys', name: 'prSys', item_profile: 'poris_sys' },
+      { key: 'poris_param', name: 'prParam', item_profile: 'poris_param' },
+      { key: 'poris_mode', name: 'prMode', item_profile: 'poris_mode' },
+      { key: 'poris_value', name: 'prValue', item_profile: 'poris_value' },
+      { key: 'poris_cmd', name: 'prCmd', item_profile: 'poris_cmd' }
+    ].map(&:freeze).freeze
+
     module_function
 
     def register!
@@ -85,13 +93,7 @@ module CosmosysPoris
         label: :label_cosmosys_poris_project_profile,
         description: :text_cosmosys_poris_project_profile,
         provider: :cosmosys_poris,
-        required_trackers: [
-          { key: 'poris_sys', name: 'prSys', item_profile: 'poris_sys' },
-          { key: 'poris_param', name: 'prParam', item_profile: 'poris_param' },
-          { key: 'poris_mode', name: 'prMode', item_profile: 'poris_mode' },
-          { key: 'poris_value', name: 'prValue', item_profile: 'poris_value' },
-          { key: 'poris_cmd', name: 'prCmd', item_profile: 'poris_cmd' }
-        ].map(&:freeze).freeze,
+        required_trackers: TRACKERS,
         default_root_tracker: 'poris_sys',
         ods_export_template: 'plugins/cosmosys_poris/assets/templates/ods/poris_export_template.ods',
         default_disabled_modules: %w[calendar time_tracking news boards gantt files].freeze,

@@ -266,7 +266,8 @@ module CosmosysPoris
           combined_layout_mode: 'dot',
           render_variant: 'v1',
           visible_layers_present: 1,
-          visible_layers: %w[blocks precedes cross_project_boundaries]
+          visible_layers: %w[blocks precedes cross_project_boundaries],
+          tracker_keys: ProfileRegistration::TRACKERS.map { |tracker| tracker.fetch(:key) }
         )
       end
     end
