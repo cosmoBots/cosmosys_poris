@@ -31,7 +31,7 @@ Paste a complete PORIS preview YAML between the opening and closing lines,
 starting the body at column zero. The diagram is static and also works in report
 exports; no interactive viewer is required.
 
-Version **0.2.12** (experimental).
+Version **0.2.11** (experimental).
 
 The PORIS project and issue panels pass model data directly to PORIS Viewer.
 External clients can still retrieve the model through the XML API.
@@ -39,7 +39,9 @@ External clients can still retrieve the model through the XML API.
 Open **Editar borrador PORIS** from a project or issue viewer to draft a
 model with console commands. It starts from the current selection or a blank
 canvas. The editor previews the draft in the diagram and PORIS Viewer and
-exports it as YAML. **Revisar cambios** shows the program derived from the
+exports it as YAML. **Programa del borrador** exports the console commands,
+including node selections, so they can be replayed from the same starting
+point. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using
 Redmine permissions. Removal requires the program to account for each child
 and relation. `drop --force` makes deletion of associated records explicit

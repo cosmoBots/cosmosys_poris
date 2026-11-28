@@ -44,7 +44,7 @@
 }
 .poris-draft-grid [data-draft-neighbors] ul { margin: .2rem 0; padding-left: 1.4rem; }
 .poris-draft-grid [data-draft-viewer] { max-height: 32rem; overflow: auto; }
-.poris-draft-grid [data-draft-command] + details { margin-top: .5rem; }
+.poris-draft-console > details { margin-top: .5rem; }
 .poris-draft-syntax { margin: .75rem 0; }
 .poris-draft-syntax img { display: block; max-width: 100%; height: auto; }
 .poris-draft-help dd { margin: .15rem 0 .75rem 1rem; }

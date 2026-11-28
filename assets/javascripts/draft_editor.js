@@ -4,6 +4,8 @@ if (root) {
   const find = (name) => root.querySelector(`[data-draft-${name}]`)
   const graph = find('graph')
   const yaml = find('yaml')
+  const programText = find('sequence')
+  const downloadProgram = find('download-sequence')
   const log = find('log')
   const form = find('command')
   const input = form.elements.command
@@ -19,6 +21,10 @@ if (root) {
   const history = []
   const changes = []
   const commands = []
+  const programLines = []
+  const programUndoFocus = []
+  let programFocus = null
+  let pendingProgramFocus = null
   let commandIndex = 0
   let pendingCommand = ''
   let state = JSON.parse(root.querySelector('[data-poris-draft-state]').textContent)
@@ -92,6 +98,30 @@ if (root) {
     if (history.length > 20) history.shift()
   }
 
+  function renderProgram() {
+    const pending = pendingProgramFocus && pendingProgramFocus !== programFocus
+    programText.value = pending
+      ? [...programLines, `cd ${pendingProgramFocus}`].join('\n')
+      : programLines.join('\n')
+    downloadProgram.disabled = !programText.value
+  }
+
+  function recordProgramCommand(previous, result) {
+    const operation = result.replay
+    if (operation.focus && operation.focus !== programFocus) {
+      programLines.push(`cd ${operation.focus}`)
+      programFocus = operation.focus
+    }
+    programUndoFocus.push(programFocus)
+    if (programUndoFocus.length > 20) programUndoFocus.shift()
+    const line = operation.target
+      ? [operation.prefix, operation.target, operation.suffix].filter((part) => part != null).join(' ')
+      : operation.command
+    programLines.push(line)
+    if (operation.focus || !previous.nodes.length) programFocus = result.focus
+    pendingProgramFocus = result.focus === programFocus ? null : result.focus
+  }
+
   function showReplay(sequence, applied, aliases, failed = true) {
     if (!sequence.length) return
     const list = document.createElement('pre')
@@ -134,6 +164,9 @@ if (root) {
       root.dataset.baseline = result.baseline
       fresh = true
       changes.length = history.length = 0
+      programLines.length = 0
+      programUndoFocus.length = 0
+      programFocus = pendingProgramFocus = null
       const resolve = (reference) => {
         if (!reference) return null
         const node = reference.sourceId
@@ -147,7 +180,10 @@ if (root) {
         const target = resolve(change.target)
         const command = target ? [change.prefix, target, change.suffix].filter((part) => part != null).join(' ') : change.command
         const next = await runCommand(command, focus)
-        if (state.yaml !== next.yaml) recordChange(state, next, change.originalCommand)
+        if (state.yaml !== next.yaml) {
+          recordChange(state, next, change.originalCommand)
+          recordProgramCommand(state, next)
+        }
         if (change.created) aliases.set(change.created, next.replay.created)
         state = next
         applied += 1
@@ -275,7 +311,7 @@ if (root) {
     button.type = 'button'
     button.dataset.nodeKey = node.key
     button.textContent = [node.key, node.csid, node.title].filter(Boolean).join(' · ')
-    button.addEventListener('click', () => select(node.key))
+    button.addEventListener('click', () => selectForProgram(node.key))
     return button
   }
 
@@ -331,6 +367,13 @@ if (root) {
     }
   }
 
+  function selectForProgram(key) {
+    if (key === state.focus || !nodes.has(key)) return
+    select(key)
+    pendingProgramFocus = key
+    renderProgram()
+  }
+
   function renderGraph() {
     const position = { left: graph.scrollLeft, top: graph.scrollTop }
     if (!state.svg) {
@@ -351,11 +394,15 @@ if (root) {
       group.setAttribute('role', 'button')
       group.setAttribute('aria-label', title.textContent)
       group.setAttribute('tabindex', '0')
-      group.addEventListener('click', () => select(node.key))
+      group.addEventListener('click', (event) => {
+        event.stopPropagation()
+        selectForProgram(node.key)
+      })
       group.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return
         event.preventDefault()
-        select(node.key)
+        event.stopPropagation()
+        selectForProgram(node.key)
       })
     }
     graph.scrollTo(position)
@@ -389,6 +436,7 @@ if (root) {
     find('aliases').replaceChildren(aliases)
     renderGraph()
     select(state.focus)
+    renderProgram()
     if (refreshViewer) renderViewer()
     undo.disabled = busy || history.length === 0
   }
@@ -398,6 +446,9 @@ if (root) {
     const counters = state.counters
     state = history.pop()
     changes.pop()
+    programLines.push('undo')
+    programFocus = programUndoFocus.pop()
+    pendingProgramFocus = null
     for (const [key, value] of Object.entries(counters)) {
       state.counters[key] = Math.max(state.counters[key], value)
     }
@@ -431,18 +482,22 @@ if (root) {
       input.value = ''
       return
     }
-    const previous = state
+    const previous = { ...state }
     const submittedFocus = previous.focus
     setBusy(true)
     try {
       const result = await runCommand(command, submittedFocus)
-      if (previous.focus !== submittedFocus && result.nodes.some((node) => node.key === previous.focus)) {
-        result.focus = previous.focus
-      }
       const changed = previous.yaml !== result.yaml
       if (changed) {
         resetPreflight()
         recordChange(previous, result, command)
+        recordProgramCommand(previous, result)
+      }
+      if (state.focus !== submittedFocus && result.nodes.some((node) => node.key === state.focus)) {
+        result.focus = state.focus
+        pendingProgramFocus = result.focus
+      } else if (!changed && result.focus !== submittedFocus) {
+        pendingProgramFocus = result.focus
       }
       state = result
       render({ refreshViewer: changed })
@@ -457,21 +512,25 @@ if (root) {
   })
 
   undo.addEventListener('click', restore)
-  find('download').addEventListener('click', () => {
-    const url = URL.createObjectURL(new Blob([state.yaml], { type: 'application/yaml' }))
+
+  function download(content, type, filename) {
+    const url = URL.createObjectURL(new Blob([content], { type }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'modelo.poris.yaml'
+    link.download = filename
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 0)
-  })
+  }
+
+  find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris.yaml'))
+  downloadProgram.addEventListener('click', () => download(programText.value, 'text/plain;charset=utf-8', 'programa.poris.txt'))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
-      if (history.length && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
+      if (programText.value && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
     })
   }
   document.querySelector('[data-poris-draft-back]')?.addEventListener('click', (event) => {
-    if (!log.children.length) return
+    if (!log.children.length && !programText.value) return
     const message = history.length
       ? '¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola.'
       : '¿Seguro que quieres volver al ítem? Se perderá el historial de la consola.'
