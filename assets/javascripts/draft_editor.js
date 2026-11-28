@@ -548,7 +548,7 @@ if (root) {
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
-  find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris.yaml'))
+  find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris'))
   downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', 'programa.poris.txt'))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
