@@ -42,7 +42,8 @@ canvas. The editor previews the draft in the diagram and PORIS Viewer and
 exports it as YAML. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using
 Redmine permissions. Removal requires the program to account for each child
-and relation, and items with associated records are protected.
+and relation. `drop --force` makes deletion of associated records explicit
+in the review and requires confirmation before deletion.
 If the saved model changes, the editor can reload the selection and replay
 the draft commands up to the first failure before a new review.
 

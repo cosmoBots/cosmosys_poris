@@ -31,7 +31,7 @@ module CosmosysPoris
         messages = if problem
                      [problem]
                    elsif operation[:action] == :drop
-                     pending_drop(operation.fetch(:key), describe: false).pluck(:message)
+                     pending_drop(operation.fetch(:key), force: operation.fetch(:force), describe: false).pluck(:message)
                    else
                      []
                    end
@@ -39,14 +39,29 @@ module CosmosysPoris
       end
     end
 
-    def pending_drop(key, describe: true)
+    def forced_drop_dependencies
+      @plan.operations.filter_map do |operation|
+        next unless operation[:force]
+
+        issue = @items.fetch(operation.fetch(:key))
+        next unless issue && editable_scope?(operation.fetch(:key))
+
+        [issue.id, associated_data(issue).map { |name, scope| [name, scope.ids.sort] }]
+      end.sort_by(&:first)
+    end
+
+    def pending_drop(key, force: false, describe: true)
       issue = @items[key]
       return [] unless issue
+      if force && describe
+        problem = operation_blocker(action: :drop, key: key)
+        return [{message: problem}] if problem
+      end
 
       actions = @plan.operations.group_by { |operation| operation.fetch(:action) }
       detached = (Array(actions[:drop]) + Array(actions[:move])).pluck(:key).to_set
       unlinks = Array(actions[:unlink]).pluck(:edge).to_set
-      drop_blockers(issue, detached, unlinks, @relations, describe: describe)
+      drop_blockers(issue, detached, unlinks, @relations, force: force, describe: describe)
     end
 
     def apply!
@@ -119,7 +134,7 @@ module CosmosysPoris
       [relation.relation_type, from, to]
     end
 
-    def drop_blockers(issue, detached, unlinks, relations, describe: false)
+    def drop_blockers(issue, detached, unlinks, relations, force:, describe: false)
       problems = []
       if Issue.where(parent_id: issue.id).pluck(:id).any? { |id| !detached.include?(@initial_keys_by_id[id]) }
         problems << {message: 'Quedan hijos sin mover o retirar de forma explícita.'}
@@ -131,12 +146,15 @@ module CosmosysPoris
         problems << {message: 'El ítem define datos de proyecto y debe gestionarse desde su ficha.'}
       end
 
-      dependencies = Issue.reflect_on_all_associations.select do |association|
-        association.options[:dependent] && !%i[children relations_from relations_to].include?(association.name)
-      end
-      association_names = dependencies.map(&:name) | %i[attachments watchers custom_values cosmosys_catalog_refs]
-      if association_names.any? { |name| issue.association(name).scope.exists? } || arch_references?(issue)
-        problems << {message: 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).'}
+      if force && !architecture_data_editable?(issue)
+        problems << {message: 'Falta permiso para gestionar los enlaces de arquitectura del ítem.', issue_id: issue.id}
+      elsif !force && associated_data(issue).any? { |_, scope| scope.exists? }
+        message = 'El ítem tiene datos asociados (por ejemplo, historial, adjuntos o enlaces de arquitectura).'
+        if describe && problems.empty? && operation_blocker(action: :drop, key: @initial_keys_by_id.fetch(issue.id)).nil? &&
+           architecture_data_editable?(issue)
+          message += ' Consulta la ficha y, si quieres borrar el ítem y sus datos asociados, repite la orden con drop --force.'
+        end
+        problems << {message: message, issue_id: issue.id}
       end
       problems
     end
@@ -168,10 +186,41 @@ module CosmosysPoris
       operator ? "#{from} #{operator} #{to}" : "#{from} → #{to} (#{relation.relation_type})"
     end
 
-    def arch_references?(issue)
-      ARCH_REFERENCES.any? do |name, columns|
+    def associated_data(issue)
+      dependencies = Issue.reflect_on_all_associations.filter_map do |association|
+        association.name if association.options[:dependent] && !%i[children relations_from relations_to].include?(association.name)
+      end
+      association_names = dependencies | %i[attachments watchers custom_values cosmosys_catalog_refs]
+      scopes = association_names.map { |name| [name.to_s, issue.association(name).scope] }
+      scopes.concat(architecture_scopes(issue))
+      scopes.sort_by(&:first)
+    end
+
+    def architecture_scopes(issue)
+      scopes = ARCH_REFERENCES.flat_map do |name, columns|
         model = name.safe_constantize
-        model && columns.any? { |column| model.where(column => issue.id).exists? }
+        next [] unless model
+
+        columns.map { |column| ["#{name}.#{column}", model.where(column => issue.id)] }
+      end
+      bindings = 'CosmosysPorisArch::Binding'.safe_constantize
+      return scopes unless bindings
+
+      binding_ids = bindings.where(system_id: issue.id).or(bindings.where(component_id: issue.id)).select(:id)
+      bindings.reflect_on_all_associations(:has_many).each do |association|
+        next unless association.options[:dependent]
+
+        scopes << ["#{bindings.name}.#{association.name}", association.klass.where(association.foreign_key => binding_ids)]
+      end
+      scopes
+    end
+
+    def architecture_data_editable?(issue)
+      architecture_scopes(issue).all? do |_, scope|
+        scope.all? do |record|
+          binding = record.respond_to?(:binding) ? record.binding : record
+          binding.editable_by?(@user)
+        end
       end
     end
 
@@ -201,7 +250,7 @@ module CosmosysPoris
       when :drop
         issue.reload
         relations = IssueRelation.where(issue_from_id: issue.id).or(IssueRelation.where(issue_to_id: issue.id))
-        problems = drop_blockers(issue, Set.new, Set.new, relations)
+        problems = drop_blockers(issue, Set.new, Set.new, relations, force: operation.fetch(:force))
         raise Invalid, "#{operation.fetch(:line)} — #{problems.pluck(:message).join(' ')}" if problems.any?
 
         issue.destroy!

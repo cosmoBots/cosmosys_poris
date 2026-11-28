@@ -30,9 +30,9 @@ module CosmosysPoris
       counters = counters.permit(*DraftEditor::TYPES.keys).to_h if counters.respond_to?(:permit)
       counters = {} unless counters.is_a?(Hash)
       draft = DraftEditor.new(@project, params[:yaml], focus: params[:focus], counters: counters)
-      result = draft.execute(params[:command]) do |key|
-        plan = change_plan(check_baseline: params[:baseline].present?)
-        pending = DraftChangeApplication.new(@project, User.current, plan).pending_drop(key)
+      result = draft.execute(params[:command]) do |key, force|
+        plan = change_plan(check_baseline: params[:baseline].present?, forced_drops: [])
+        pending = DraftChangeApplication.new(@project, User.current, plan).pending_drop(key, force: force)
         if pending.any?
           issue_id = pending.filter_map { |problem| problem[:issue_id] }.first
           return render json: {error: pending.pluck(:message).join(' '),
@@ -49,7 +49,12 @@ module CosmosysPoris
       plan = change_plan
       application = DraftChangeApplication.new(@project, User.current, plan)
       blockers = application.blockers
-      token = confirmation.generate(confirmation_data, expires_in: 15.minutes) if plan.operations.any? && blockers.empty?
+      if plan.operations.any? && blockers.empty?
+        token = confirmation.generate(confirmation_data(plan, application), expires_in: 15.minutes)
+      end
+      notices = plan.operations.filter_map do |operation|
+        "#{operation[:line]} — Borra el ítem de Redmine y sus datos asociados." if operation[:force]
+      end
       keys = plan.operations.flat_map do |operation|
         operation[:edge]&.drop(1) || operation.values_at(:key, :parent).compact
       end.uniq
@@ -57,7 +62,7 @@ module CosmosysPoris
         row = plan.initial.items[key] || plan.final.items.fetch(key)
         [key, row['csid'], row.fetch('subject')].compact.join(' · ')
       end
-      render json: {program: plan.program, aliases: aliases, blockers: blockers, token: token}
+      render json: {program: plan.program, aliases: aliases, blockers: blockers, notices: notices, token: token}
     rescue DraftEditor::Invalid => error
       render json: {error: error.message}, status: :unprocessable_entity
     end
@@ -67,17 +72,18 @@ module CosmosysPoris
 
       result = @project.with_lock(requires_new: true) do
         plan = change_plan
-        unless confirmation.verified(params[:token].to_s) == confirmation_data
-          raise DraftEditor::Invalid, 'La confirmación ya no es válida. Vuelve a revisar los cambios.'
-        end
-
         ids = plan.initial.items.values.map { |row| row.fetch('source_id') }
         if ids.any?
           Issue.where(id: ids).order(:id).lock.load
           IssueRelation.where(issue_from_id: ids, issue_to_id: ids).order(:id).lock.load
           plan = Issue.uncached { change_plan }
         end
-        DraftChangeApplication.new(@project, User.current, plan).apply!
+        application = DraftChangeApplication.new(@project, User.current, plan)
+        unless confirmation.verified(params[:token].to_s) == confirmation_data(plan, application)
+          raise DraftEditor::Invalid, 'La confirmación ya no es válida. Vuelve a revisar el programa y los datos asociados.'
+        end
+
+        application.apply!
         if params[:start] != 'blank' && @issue && Issue.visible(User.current).exists?(@issue.id)
           project_poris_draft_path(@project, issue_id: @issue.id)
         else
@@ -124,22 +130,23 @@ module CosmosysPoris
       Digest::SHA256.hexdigest([yaml, @selection_versions.sort].to_json)
     end
 
-    def change_plan(check_baseline: true)
+    def change_plan(check_baseline: true, forced_drops: params.fetch(:forced_drops, []))
       baseline = current_draft.yaml
       if check_baseline && baseline_for(baseline) != params[:baseline]
         raise StaleDraft, 'El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes.'
       end
 
-      DraftChangePlan.new(baseline, params[:yaml])
+      DraftChangePlan.new(baseline, params[:yaml], forced_drops: forced_drops)
     end
 
     def confirmation
       Rails.application.message_verifier('cosmosys_poris_draft_change')
     end
 
-    def confirmation_data
+    def confirmation_data(plan, application)
       [User.current.id, @project.id, @issue&.id, params[:start] == 'blank', @project.cslast_id,
-       params[:baseline].to_s, Digest::SHA256.hexdigest(params[:yaml].to_s)]
+       params[:baseline].to_s, Digest::SHA256.hexdigest(params[:yaml].to_s), plan.forced_drops,
+       Digest::SHA256.hexdigest(application.forced_drop_dependencies.to_json)]
     end
 
     def container_entry(entries, id)

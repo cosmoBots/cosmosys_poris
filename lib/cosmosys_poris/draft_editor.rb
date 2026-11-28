@@ -85,9 +85,13 @@ module CosmosysPoris
       when 'range', 'text', 'enum'
         configure_value(verb, args)
       when 'drop'
-        require_no_arguments(args)
-        yield @focus if block_given? && editable!['source_id']
+        raise Invalid, 'Usa drop o drop --force.' if args && args != '--force'
+
+        source_id = editable!['source_id']
+        force = args == '--force'
+        yield @focus, force if source_id && block_given?
         drop
+        @replay[:forced_drop] = source_id if force && source_id
       else
         raise Invalid, "Orden desconocida: #{verb}."
       end

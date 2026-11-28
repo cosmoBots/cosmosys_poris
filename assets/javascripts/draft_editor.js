@@ -176,11 +176,16 @@ if (root) {
     setBusy(true)
     const program = find('program')
     const aliases = find('program-aliases')
+    const notices = find('notices')
     const blockers = find('blockers')
-    program.hidden = aliases.hidden = blockers.hidden = true
+    program.hidden = aliases.hidden = notices.hidden = blockers.hidden = true
     reviewStatus.textContent = 'Calculando cambios…'
     preflight.hidden = false
-    const payload = { baseline: root.dataset.baseline, yaml: state.yaml }
+    const payload = {
+      baseline: root.dataset.baseline,
+      yaml: state.yaml,
+      forced_drops: changes.flatMap(change => change.forced_drop ? [change.forced_drop] : [])
+    }
     try {
       const result = await request(root.dataset.reviewUrl, payload)
       reviewStatus.textContent = result.program.length
@@ -190,6 +195,8 @@ if (root) {
       program.hidden = result.program.length === 0
       fillList(aliases.querySelector('ul'), result.aliases)
       aliases.hidden = result.aliases.length === 0
+      fillList(notices, result.notices)
+      notices.hidden = result.notices.length === 0
       fillList(blockers, result.blockers)
       blockers.hidden = result.blockers.length === 0
       if (result.token) {
@@ -205,7 +212,11 @@ if (root) {
   })
 
   apply.addEventListener('click', async () => {
-    if (busy || !confirmation || !window.confirm('¿Aplicar este programa al modelo PORIS?')) return
+    if (busy || !confirmation) return
+    const message = confirmation.forced_drops.length
+      ? '¿Aplicar el programa y borrar definitivamente los ítems marcados con --force y sus datos asociados?'
+      : '¿Aplicar este programa al modelo PORIS?'
+    if (!window.confirm(message)) return
     setBusy(true)
     try {
       const result = await request(root.dataset.applyUrl, confirmation)

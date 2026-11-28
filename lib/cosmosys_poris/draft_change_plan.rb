@@ -8,12 +8,18 @@ module CosmosysPoris
     VALUE_ATTRIBUTES = DraftEditor::VALUE_FIELDS.to_h { |field| [field, "pr_#{field}"] }.freeze
     OPERATORS = DraftEditor::RELATION_OPERATORS.invert.freeze
 
-    attr_reader :initial, :final, :operations
+    attr_reader :initial, :final, :operations, :forced_drops
 
-    def initialize(initial_yaml, final_yaml)
+    def initialize(initial_yaml, final_yaml, forced_drops: [])
       @initial = parse(initial_yaml)
       @final = parse(final_yaml)
       validate_delta!
+      dropped_ids = (initial.items.keys - final.items.keys).map { |key| initial.items.fetch(key)['source_id'] }
+      unless forced_drops.is_a?(Array) && forced_drops.size <= dropped_ids.size &&
+             forced_drops.all? { |id| id.is_a?(Integer) && dropped_ids.include?(id) }
+        raise Invalid, 'El borrado forzado debe identificar ítems persistidos que se retiren en el programa.'
+      end
+      @forced_drops = forced_drops.uniq.sort
       @operations = build_operations
     end
 
@@ -126,7 +132,9 @@ module CosmosysPoris
       end
 
       (ordered(initial.items).reverse - final.items.keys).each do |key|
-        operations << {action: :drop, key: key, line: "drop #{key}"}
+        force = forced_drops.include?(initial.items.fetch(key)['source_id'])
+        line = force ? "drop #{key} --force" : "drop #{key}"
+        operations << {action: :drop, key: key, force: force, line: line}
       end
 
       (before.keys & after.keys).sort.each do |edge|
