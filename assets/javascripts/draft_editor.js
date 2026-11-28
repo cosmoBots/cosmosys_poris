@@ -27,6 +27,8 @@ if (root) {
   let commandIndex = 0
   let pendingCommand = ''
   let state = JSON.parse(root.querySelector('[data-poris-draft-state]').textContent)
+  const firstRoot = (snapshot) => snapshot.nodes.find(node => !node.parent && !node.boundary)
+  let originalRoot = firstRoot(state)
   let nodes = new Map()
   let viewer
   let busy = false
@@ -163,6 +165,7 @@ if (root) {
     try {
       const result = await request(root.dataset.url)
       state = result.snapshot
+      originalRoot = firstRoot(state)
       root.dataset.baseline = result.baseline
       fresh = true
       changes.length = history.length = 0
@@ -548,8 +551,14 @@ if (root) {
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
-  find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris'))
-  downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', 'programa.poris.cmd'))
+  function downloadName(extension) {
+    const node = firstRoot(state) || originalRoot
+    const name = (node?.csid || node?.title || '').replace(/[<>:"/\\|?*\p{Cc}]/gu, '_').trim().replace(/[. ]+$/, '')
+    return `${name || 'borrador'}.${extension}`
+  }
+
+  find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', downloadName('poris')))
+  downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', downloadName('poris.cmd')))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
       if (!downloadProgram.disabled && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
