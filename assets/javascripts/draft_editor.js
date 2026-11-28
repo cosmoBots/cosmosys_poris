@@ -242,21 +242,28 @@ if (root) {
       row.append(relations)
     }
     if (details?.issueUrl) {
-      const line = document.createElement('div')
+      const line = document.createElement(details.suggestedCommand ? 'p' : 'div')
       const link = document.createElement('a')
       link.href = details.issueUrl
       link.target = '_blank'
       link.rel = 'noopener'
-      link.textContent = 'Consultar la ficha del ítem (otra pestaña)'
-      line.append(link)
+      if (details.suggestedCommand) {
+        link.textContent = 'ítem'
+        line.append('Puedes consultar los detalles del ', link, '.')
+      } else {
+        link.textContent = 'Consultar la ficha del ítem (otra pestaña)'
+        line.append(link)
+      }
       row.append(line)
     }
     if (details?.suggestedCommand) {
+      const instruction = document.createElement('div')
+      instruction.textContent = 'Si estás seguro de querer borrar el ítem y sus datos asociados, repite la orden con este comando:'
       const block = document.createElement('pre')
       const code = document.createElement('code')
       code.textContent = details.suggestedCommand
       block.append(code)
-      row.append(block)
+      row.append(instruction, block)
     }
     log.append(row)
     while (log.children.length > 100) log.firstElementChild.remove()
