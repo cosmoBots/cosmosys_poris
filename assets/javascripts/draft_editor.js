@@ -549,7 +549,7 @@ if (root) {
   }
 
   find('download').addEventListener('click', () => download(state.yaml, 'application/yaml', 'modelo.poris'))
-  downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', 'programa.poris.txt'))
+  downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', 'programa.poris.cmd'))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
       if (!downloadProgram.disabled && !window.confirm('¿Descartar el borrador actual?')) event.preventDefault()
