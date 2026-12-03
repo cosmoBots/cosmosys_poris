@@ -146,11 +146,9 @@ module CosmosysPoris
         problems << {message: I18n.t('cosmosys_poris.draft.errors.project_data')}
       end
 
-      if force && !architecture_data_editable?(issue)
-        problems << {message: I18n.t('cosmosys_poris.draft.errors.manage_architecture'), issue_id: issue.id}
-      elsif !force && associated_data(issue).any? { |_, scope| scope.exists? }
+      if !force
         problem = {
-          message: I18n.t('cosmosys_poris.draft.errors.associated_data'),
+          message: I18n.t('cosmosys_poris.draft.errors.saved_item_requires_force'),
           issue_id: issue.id
         }
         if describe && problems.empty? && operation_blocker(action: :drop, key: @initial_keys_by_id.fetch(issue.id)).nil? &&
@@ -158,6 +156,8 @@ module CosmosysPoris
           problem[:suggested_command] = 'drop --force'
         end
         problems << problem
+      elsif !architecture_data_editable?(issue)
+        problems << {message: I18n.t('cosmosys_poris.draft.errors.manage_architecture'), issue_id: issue.id}
       end
       problems
     end

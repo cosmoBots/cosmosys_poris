@@ -43,9 +43,12 @@ exports it as YAML. **Descargar programa** exports the console commands,
 including node selections, so they can be replayed from the same starting
 point. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using
-Redmine permissions. Removal requires the program to account for each child
-and relation. `drop --force` makes deletion of associated records explicit
-in the review and requires confirmation before deletion.
+Redmine permissions. `drop` discards nodes created in the current draft.
+Deleting a saved Redmine item requires `drop --force` even when no
+associated data is visible. The console links to the item page, and the
+review warns that deletion can remove time entries, history, attachments,
+and data managed by other plugins. Remove children and relations explicitly.
+Each confirmation can be applied once.
 If the saved model changes, the editor can reload the selection and replay
 the draft commands up to the first failure before a new review.
 
