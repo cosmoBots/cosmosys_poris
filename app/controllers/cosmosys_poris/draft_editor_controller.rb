@@ -1,4 +1,5 @@
 require 'digest'
+require 'securerandom'
 require_relative '../../../lib/cosmosys_poris/draft_change_application'
 require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_capture'
 require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_selection'
@@ -6,6 +7,7 @@ require_relative '../../../../cosmosys/lib/cosmosys/model_yaml_selection'
 module CosmosysPoris
   class DraftEditorController < ApplicationController
     class StaleDraft < StandardError; end
+    CONFIRMATION_LIFETIME = 15.minutes
 
     before_action :find_project_by_project_id
     before_action :authorize
@@ -52,7 +54,8 @@ module CosmosysPoris
       application = DraftChangeApplication.new(@project, User.current, plan)
       blockers = application.blockers
       if plan.operations.any? && blockers.empty?
-        token = confirmation.generate(confirmation_data(plan, application), expires_in: 15.minutes)
+        token = confirmation.generate([SecureRandom.uuid, confirmation_data(plan, application)],
+                                      expires_in: CONFIRMATION_LIFETIME)
       end
       notices = plan.operations.filter_map do |operation|
         I18n.t('cosmosys_poris.draft.errors.associated_data_notice', command: operation[:line]) if operation[:force]
@@ -81,10 +84,7 @@ module CosmosysPoris
           plan = Issue.uncached { change_plan }
         end
         application = DraftChangeApplication.new(@project, User.current, plan)
-        unless confirmation.verified(params[:token].to_s) == confirmation_data(plan, application)
-          raise DraftEditor::Invalid, I18n.t('cosmosys_poris.draft.errors.confirmation_invalid')
-        end
-
+        consume_confirmation!(plan, application)
         application.apply!
         if params[:start] != 'blank' && @issue && Issue.visible(User.current).exists?(@issue.id)
           project_poris_draft_path(@project, issue_id: @issue.id)
@@ -146,7 +146,19 @@ module CosmosysPoris
     end
 
     def confirmation
-      Rails.application.message_verifier('cosmosys_poris_draft_change')
+      Rails.application.message_verifier('cosmosys_poris_draft_change_once')
+    end
+
+    def consume_confirmation!(plan, application)
+      nonce, data = confirmation.verified(params[:token].to_s)
+      used = DraftConfirmation.where(project_id: @project.id)
+      unless nonce && data == confirmation_data(plan, application) && !used.exists?(nonce: nonce)
+        raise DraftEditor::Invalid, I18n.t('cosmosys_poris.draft.errors.confirmation_invalid')
+      end
+
+      now = Time.current
+      used.where(DraftConfirmation.arel_table[:expires_at].lteq(now)).delete_all
+      used.create!(nonce: nonce, expires_at: now + CONFIRMATION_LIFETIME)
     end
 
     def confirmation_data(plan, application)
