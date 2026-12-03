@@ -138,7 +138,7 @@ en:
         operations_one: "%{count} operation in execution order."
         operations_other: "%{count} operations in execution order."
         no_changes: "The draft has no net changes."
-        confirm_force: "Apply the program and permanently delete the items marked with --force? Their dependent data can include time entries, history, attachments and data from other plugins."
+        confirm_force: "Apply the program and permanently delete the items marked with --force and their associated data?"
         confirm_apply: "Apply this program to the PORIS model?"
         issue: "item"
         issue_details: "You can check the details of the %{link}."
@@ -161,7 +161,7 @@ en:
         confirm_back_changes: "Return to the item? Your changes and console history will be lost."
         confirm_back_history: "Return to the item? Your console history will be lost."
       errors:
-        associated_data_notice: "%{command} — Permanently deletes the Redmine item and its dependent data, which may include time entries, history, attachments and data from other plugins."
+        associated_data_notice: "%{command} — Permanently deletes the Redmine item and its associated data."
         confirmation_invalid: "The confirmation is no longer valid. Review the program and its associated data again."
         applied: "The PORIS program was applied."
         stale: "The starting model changed. Reload the selection to replay your commands."

@@ -138,7 +138,7 @@ es:
         operations_one: "%{count} operación en orden de ejecución."
         operations_other: "%{count} operaciones en orden de ejecución."
         no_changes: "El borrador no tiene cambios netos."
-        confirm_force: "¿Aplicar el programa y borrar definitivamente los ítems marcados con --force? Sus datos dependientes pueden incluir imputaciones de tiempo, historial, adjuntos y datos de otros plugins."
+        confirm_force: "¿Aplicar el programa y borrar definitivamente los ítems marcados con --force y sus datos asociados?"
         confirm_apply: "¿Aplicar este programa al modelo PORIS?"
         issue: "ítem"
         issue_details: "Puedes consultar los detalles del %{link}."
@@ -161,7 +161,7 @@ es:
         confirm_back_changes: "¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola."
         confirm_back_history: "¿Seguro que quieres volver al ítem? Se perderá el historial de la consola."
       errors:
-        associated_data_notice: "%{command} — Borra definitivamente el ítem de Redmine y sus datos dependientes, que pueden incluir imputaciones de tiempo, historial, adjuntos y datos de otros plugins."
+        associated_data_notice: "%{command} — Borra definitivamente el ítem de Redmine y sus datos asociados."
         confirmation_invalid: "La confirmación ya no es válida. Vuelve a revisar el programa y los datos asociados."
         applied: "Se ha aplicado el programa PORIS."
         stale: "El modelo de partida ha cambiado. Recarga la selección para rehacer tus órdenes."

@@ -45,9 +45,9 @@ point. **Revisar cambios** shows the program derived from the
 initial and current YAML. **Hágase** applies the reviewed program using
 Redmine permissions. `drop` discards nodes created in the current draft.
 Deleting a saved Redmine item requires `drop --force` even when no
-associated data is visible. The console links to the item page, and the
-review warns that deletion can remove time entries, history, attachments,
-and data managed by other plugins. Remove children and relations explicitly.
+associated data is visible. The console links to the item page so you can
+assess the consequences before confirming permanent deletion of the item
+and its associated data. Remove children and relations explicitly.
 Each confirmation can be applied once.
 If the saved model changes, the editor can reload the selection and replay
 the draft commands up to the first failure before a new review.
