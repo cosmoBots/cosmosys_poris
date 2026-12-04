@@ -52,6 +52,12 @@ Each confirmation can be applied once.
 If the saved model changes, the editor can reload the selection and replay
 the draft commands up to the first failure before a new review.
 
+**Save as PORIS draft** stores the console workspace in a `prDraft` item.
+The draft can start from an existing subtree or an empty canvas. Open the
+item to continue editing, then use **Save draft** to store your changes.
+After **Hágase**, the same draft links to the resulting model and uses it
+as the starting point for the next iteration.
+
 New PORIS projects default to time tracking, calendars, news, forums,
 Gantt and files being disabled. They can be enabled explicitly;
 existing projects retain their module choices.

@@ -37,6 +37,9 @@ module CosmosysPoris
       raise Invalid, I18n.t('cosmosys_poris.draft.errors.changed_projects') unless initial.projects == final.projects
 
       final.items.each do |key, row|
+        if ModelYamlDialect.kind(row) == 'poris_draft'
+          raise Invalid, I18n.t('cosmosys_poris.draft.errors.unsupported_attributes', key: key)
+        end
         old = initial.items[key]
         if old&.fetch('subject') != row['subject'] && (row['subject'].length > 255 || row['subject'].match?(/[\r\n]/))
           raise Invalid, I18n.t('cosmosys_poris.draft.errors.invalid_program_title', key: key)

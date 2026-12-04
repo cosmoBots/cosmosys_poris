@@ -49,6 +49,11 @@ module CosmosysPoris
         can_have_children: false,
         allowed_parent_profiles: %w[poris_sys poris_param].freeze
       )
+      register_item_profile(
+        'poris_draft', label: :label_cosmosys_poris_draft,
+        diagram_shape: 'note', diagram_fill_color: '#FFFFFF',
+        can_have_children: false, allowed_parent_profiles: %w[info].freeze
+      )
     end
 
     def register_item_profile(key, label:, diagram_shape:, diagram_fill_color:, can_have_children:, allowed_parent_profiles: nil)
@@ -93,7 +98,7 @@ module CosmosysPoris
         label: :label_cosmosys_poris_project_profile,
         description: :text_cosmosys_poris_project_profile,
         provider: :cosmosys_poris,
-        required_trackers: TRACKERS,
+        required_trackers: TRACKERS + [{key: 'poris_draft', name: 'prDraft', item_profile: 'poris_draft'}],
         default_root_tracker: 'poris_sys',
         ods_export_template: 'plugins/cosmosys_poris/assets/templates/ods/poris_export_template.ods',
         default_disabled_modules: %w[calendar time_tracking news boards gantt files].freeze,

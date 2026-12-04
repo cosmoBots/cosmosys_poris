@@ -15,6 +15,9 @@ post 'projects/:project_id/poris/draft/review',
 post 'projects/:project_id/poris/draft/apply',
      to: 'cosmosys_poris/draft_editor#apply',
      as: 'apply_project_poris_draft'
+post 'projects/:project_id/poris/draft/save',
+     to: 'cosmosys_poris/draft_editor#save',
+     as: 'save_project_poris_draft'
 get 'projects/:project_id/poris/panel',
     to: 'cosmosys_poris/viewer#panel',
     as: 'project_poris_panel'

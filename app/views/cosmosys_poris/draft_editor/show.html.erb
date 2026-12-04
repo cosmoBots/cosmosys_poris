@@ -1,25 +1,42 @@
 <% draft_text = ->(key, **options) { t("cosmosys_poris.draft.#{key}", **options) } %>
 <%= stylesheet_link_tag 'poris_viewer/style.css', plugin: 'cosmosys_poris' %>
 <%= stylesheet_link_tag 'draft_editor.css', plugin: 'cosmosys_poris' %>
-<h2><%= draft_text.call('ui.title', name: @draft_source&.subject || @project.name) %></h2>
+<h2><%= draft_text.call('ui.title', name: @model_draft&.issue&.subject || @draft_source&.subject || @project.name) %></h2>
 <p>
-  <% if @issue %>
+<% if @issue %>
     <%= link_to l(:label_cosmosys_poris_back_to_issue), issue_path(@issue), data: {poris_draft_back: true} %> ·
   <% end %>
-  <%= link_to draft_text.call('ui.load_selection'), project_poris_draft_path(@project, issue_id: @issue&.id), data: {poris_draft_reset: true} %> ·
-  <%= link_to draft_text.call('ui.blank_canvas'), project_poris_draft_path(@project, issue_id: @issue&.id, start: 'blank'), data: {poris_draft_reset: true} %>
+  <% if @model_draft %>
+    <%= link_to draft_text.call('ui.load_saved'), project_poris_draft_path(@project, issue_id: @issue.id), data: {poris_draft_reset: true} %>
+  <% else %>
+    <%= link_to draft_text.call('ui.load_selection'), project_poris_draft_path(@project, issue_id: @issue&.id), data: {poris_draft_reset: true} %> ·
+    <%= link_to draft_text.call('ui.blank_canvas'), project_poris_draft_path(@project, issue_id: @issue&.id, start: 'blank'), data: {poris_draft_reset: true} %>
+  <% end %>
 </p>
+<% if @model_roots&.any? %>
+  <div>
+    <%= draft_text.call('ui.model_roots') %>
+    <ul>
+      <% @model_roots.each do |item| %>
+        <li><%= link_to [item.csid, item.subject].compact.join(' · '), issue_path(item) %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>
 <% if @error %>
   <p class="flash error"><%= @error %></p>
 <% else %>
   <div id="poris-draft-editor" data-url="<%= project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
        data-review-url="<%= review_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
        data-apply-url="<%= apply_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
+       data-save-url="<%= save_project_poris_draft_path(@project, issue_id: @issue&.id, start: params[:start]) %>"
+       data-draft-revision="<%= draft_revision %>"
        data-baseline="<%= @baseline %>"
        data-viewer="<%= asset_path('plugin_assets/cosmosys_poris/poris_viewer/prod.js') %>">
     <% client_text = draft_text.call('client').merge(command: draft_text.call('ui.command'), diagram: draft_text.call('ui.diagram')) %>
     <script type="application/json" data-poris-draft-messages><%= raw json_escape(client_text.to_json) %></script>
     <script type="application/json" data-poris-draft-state><%= raw json_escape(@snapshot.to_json) %></script>
+    <script type="application/json" data-poris-draft-workspace><%= raw json_escape({changes: @saved_changes, program: @saved_program, forcedDrops: @saved_forced_drops}.to_json) %></script>
     <div class="poris-draft-grid">
       <section class="poris-draft-canvas" aria-labelledby="poris-draft-diagram-label">
         <h3 id="poris-draft-diagram-label"><%= draft_text.call('ui.diagram') %></h3>
@@ -39,6 +56,16 @@
           <textarea data-draft-yaml aria-label="<%= draft_text.call('ui.yaml_label') %>" rows="10" readonly></textarea>
           <button type="button" data-draft-download><%= draft_text.call('ui.download_yaml') %></button>
         </section>
+        <% if @model_draft || (User.current.allowed_to?(:add_issues, @project) && @project.trackers.exists?(csys_key: 'poris_draft')) %>
+          <section aria-label="<%= draft_text.call('ui.save_section') %>">
+            <% unless @model_draft %>
+              <label for="poris-draft-title"><%= draft_text.call('ui.saved_title') %></label>
+              <input id="poris-draft-title" data-draft-title type="text" maxlength="255">
+            <% end %>
+            <button type="button" data-draft-save><%= draft_text.call(@model_draft ? 'ui.save' : 'ui.save_as') %></button>
+            <span data-draft-save-status role="status"></span>
+          </section>
+        <% end %>
         <section>
           <h3><%= draft_text.call('ui.viewer') %></h3>
           <div data-draft-viewer></div>

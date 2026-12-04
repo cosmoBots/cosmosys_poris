@@ -73,6 +73,9 @@ module CosmosysPoris
       rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => error
         raise Invalid, "#{operation.fetch(:line)} — #{error.record.errors.full_messages.to_sentence.presence || error.message}"
       end
+      @plan.final.items.filter_map do |key, row|
+        @items[key]&.id if !row['parent'] && !row['boundary'] && row['project'] == "p#{@project.id}"
+      end
     end
 
     private

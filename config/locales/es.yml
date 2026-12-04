@@ -11,6 +11,7 @@ es:
   label_cosmosys_poris_mode: Modo PORIS
   label_cosmosys_poris_value: Valor PORIS
   label_cosmosys_poris_cmd: Comando PORIS
+  label_cosmosys_poris_draft: Borrador PORIS
   label_cosmosys_poris_metadata: Atributos PORIS
   label_cosmosys_poris_generated_preview: Vistas previas de especificación generada (experimental)
   label_cosmosys_poris_requirements_preview: Vista previa de requisitos
@@ -64,6 +65,12 @@ es:
   cosmosys_poris:
     draft:
       ui:
+        model_roots: "Modelo de origen"
+        load_saved: "Cargar borrador guardado"
+        save_section: "Guardar borrador"
+        saved_title: "Título del borrador"
+        save: "Guardar borrador"
+        save_as: "Guardar como borrador PORIS"
         title: "Editor PORIS · %{name}"
         load_selection: "Cargar selección"
         blank_canvas: "Lienzo vacío"
@@ -124,6 +131,8 @@ es:
         text: "Configura el valor seleccionado como texto con ese contenido inicial."
         enum: "Configura el valor seleccionado como enumerado."
       client:
+        saved: "Borrador guardado."
+        workspace_changed: "Otra persona ha guardado este borrador. Vuelve a abrirlo antes de seguir."
         http_error: "La solicitud falló (HTTP %{status})."
         network_error: "No se pudo conectar con el servidor."
         replayed: "Rehecha"
@@ -161,6 +170,8 @@ es:
         confirm_back_changes: "¿Seguro que quieres volver al ítem? Se perderán los cambios y el historial de la consola."
         confirm_back_history: "¿Seguro que quieres volver al ítem? Se perderá el historial de la consola."
       errors:
+        workspace_invalid: "Los datos del borrador no son válidos o exceden el tamaño permitido."
+        workspace_stale: "Otra persona ha guardado este borrador. Vuelve a abrirlo antes de guardar o aplicar."
         associated_data_notice: "%{command} — Borra definitivamente el ítem de Redmine y sus datos asociados."
         confirmation_invalid: "La confirmación ya no es válida. Vuelve a revisar el programa y los datos asociados."
         applied: "Se ha aplicado el programa PORIS."

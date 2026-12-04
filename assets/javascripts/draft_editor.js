@@ -19,16 +19,24 @@ if (root) {
   const recoveryStatus = find('recovery-status')
   const reload = find('reload')
   const panel = find('viewer')
+  const save = find('save')
+  const savedStatus = find('save-status')
+  const persisted = root.dataset.draftRevision !== ''
+  const workspace = JSON.parse(root.querySelector('[data-poris-draft-workspace]').textContent)
   const history = []
-  const changes = []
+  const changes = workspace.changes || []
+  const savedForcedDrops = workspace.forcedDrops || []
   const commands = []
-  const programLines = []
+  const programLines = workspace.program ? workspace.program.split('\n') : []
   const programUndoFocus = []
   let programFocus = null
   let pendingProgramFocus = null
   let commandIndex = 0
   let pendingCommand = ''
   let state = JSON.parse(root.querySelector('[data-poris-draft-state]').textContent)
+  let savedYaml = state.yaml
+  let savedBaseline = root.dataset.baseline
+  if (programLines.length) programFocus = state.focus
   const firstRoot = (snapshot) => snapshot.nodes.find(node => !node.parent && !node.boundary)
   let originalRoot = firstRoot(state)
   let nodes = new Map()
@@ -45,6 +53,7 @@ if (root) {
     review.disabled = busy
     apply.disabled = busy
     reload.disabled = busy
+    if (save) save.disabled = busy
   }
 
   async function request(url, payload) {
@@ -153,6 +162,39 @@ if (root) {
     return request(root.dataset.url, { baseline: root.dataset.baseline, yaml: state.yaml, focus, counters: state.counters, command })
   }
 
+  function modelPayload() {
+    return {
+      revision: root.dataset.draftRevision,
+      baseline: root.dataset.baseline,
+      yaml: state.yaml,
+      forced_drops: [...new Set([...savedForcedDrops, ...changes.flatMap(change => change.forced_drop ? [change.forced_drop] : [])])]
+    }
+  }
+
+  save?.addEventListener('click', async () => {
+    if (busy) return
+    resetPreflight()
+    setBusy(true)
+    try {
+      const result = await request(root.dataset.saveUrl, {
+        ...modelPayload(), title: find('title')?.value.trim(), focus: state.focus,
+        counters: state.counters, changes, program: programSource()
+      })
+      if (result.location) {
+        window.location.assign(result.location)
+        return
+      }
+      root.dataset.draftRevision = result.revision
+      savedYaml = state.yaml
+      savedBaseline = root.dataset.baseline
+      savedStatus.textContent = t('saved')
+    } catch (error) {
+      savedStatus.textContent = error.message
+    } finally {
+      setBusy(false)
+    }
+  })
+
   async function refreshDraft() {
     resetPreflight()
     setBusy(true)
@@ -164,12 +206,18 @@ if (root) {
     let applied = 0
     let fresh = false
     try {
-      const result = await request(root.dataset.url)
+      const url = new URL(root.dataset.url, window.location.href)
+      if (persisted) url.searchParams.set('rebase', '1')
+      const result = await request(url)
+      if (persisted && String(result.revision) !== root.dataset.draftRevision) {
+        throw new Error(t('workspace_changed'))
+      }
       state = result.snapshot
       originalRoot = firstRoot(state)
       root.dataset.baseline = result.baseline
       fresh = true
       changes.length = history.length = 0
+      savedForcedDrops.length = 0
       programLines.length = 0
       programUndoFocus.length = 0
       programFocus = pendingProgramFocus = null
@@ -223,11 +271,7 @@ if (root) {
     program.hidden = aliases.hidden = notices.hidden = blockers.hidden = true
     reviewStatus.textContent = t('calculating')
     preflight.hidden = false
-    const payload = {
-      baseline: root.dataset.baseline,
-      yaml: state.yaml,
-      forced_drops: changes.flatMap(change => change.forced_drop ? [change.forced_drop] : [])
-    }
+    const payload = modelPayload()
     try {
       const result = await request(root.dataset.reviewUrl, payload)
       reviewStatus.textContent = result.program.length
@@ -565,15 +609,20 @@ if (root) {
   downloadProgram.addEventListener('click', () => download(programSource(), 'text/plain;charset=utf-8', downloadName('poris.cmd')))
   for (const link of document.querySelectorAll('[data-poris-draft-reset]')) {
     link.addEventListener('click', (event) => {
-      if (!downloadProgram.disabled && !window.confirm(t('confirm_discard'))) event.preventDefault()
+      const unsaved = persisted
+        ? state.yaml !== savedYaml || root.dataset.baseline !== savedBaseline
+        : !downloadProgram.disabled
+      if (unsaved && !window.confirm(t('confirm_discard'))) event.preventDefault()
     })
   }
   document.querySelector('[data-poris-draft-back]')?.addEventListener('click', (event) => {
+    if (persisted && state.yaml === savedYaml && root.dataset.baseline === savedBaseline) return
     if (!log.children.length && downloadProgram.disabled) return
     const message = history.length
       ? t('confirm_back_changes')
       : t('confirm_back_history')
     if (!window.confirm(message)) event.preventDefault()
   })
+  for (const line of programLines) writeLog(line)
   render()
 }

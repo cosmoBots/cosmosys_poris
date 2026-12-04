@@ -11,6 +11,7 @@ en:
   label_cosmosys_poris_mode: PORIS mode
   label_cosmosys_poris_value: PORIS value
   label_cosmosys_poris_cmd: PORIS command
+  label_cosmosys_poris_draft: PORIS draft
   label_cosmosys_poris_metadata: PORIS attributes
   label_cosmosys_poris_generated_preview: Generated specification previews (experimental)
   label_cosmosys_poris_requirements_preview: Requirements preview
@@ -64,6 +65,12 @@ en:
   cosmosys_poris:
     draft:
       ui:
+        model_roots: "Source model"
+        load_saved: "Reload saved draft"
+        save_section: "Save draft"
+        saved_title: "Draft title"
+        save: "Save draft"
+        save_as: "Save as a PORIS draft"
         title: "PORIS editor · %{name}"
         load_selection: "Load selection"
         blank_canvas: "Blank canvas"
@@ -124,6 +131,8 @@ en:
         text: "Sets the selected value to text with the specified initial content."
         enum: "Sets the selected value to an enumeration."
       client:
+        saved: "Draft saved."
+        workspace_changed: "Another editor saved this draft. Reopen it before making further changes."
         http_error: "The request failed (HTTP %{status})."
         network_error: "Could not connect to the server."
         replayed: "Replayed"
@@ -161,6 +170,8 @@ en:
         confirm_back_changes: "Return to the item? Your changes and console history will be lost."
         confirm_back_history: "Return to the item? Your console history will be lost."
       errors:
+        workspace_invalid: "The draft workspace is invalid or too large."
+        workspace_stale: "Another editor saved this draft. Reopen it before saving or applying."
         associated_data_notice: "%{command} — Permanently deletes the Redmine item and its associated data."
         confirmation_invalid: "The confirmation is no longer valid. Review the program and its associated data again."
         applied: "The PORIS program was applied."

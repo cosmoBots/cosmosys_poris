@@ -22,7 +22,11 @@ module CosmosysPoris
     end
 
     def cosmosys_poris?
-      cosmosys_item_kind_key.to_s.start_with?('poris_')
+      cosmosys_item_kind_key.to_s.start_with?('poris_') && !cosmosys_poris_draft?
+    end
+
+    def cosmosys_poris_draft?
+      cosmosys_item_kind_key == 'poris_draft'
     end
 
     def cosmosys_poris_value?

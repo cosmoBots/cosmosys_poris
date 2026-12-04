@@ -1,4 +1,9 @@
-<% if issue.cosmosys_poris? %>
+<% if issue.cosmosys_poris_draft? %>
+  <% if issue.attributes_editable?(User.current) && User.current.allowed_to?(:view_poris_model, issue.project) %>
+    <p><%= link_to l(:label_cosmosys_poris_edit_draft), project_poris_draft_path(issue.project, issue_id: issue.id),
+                  class: 'icon icon-edit poris-draft-link' %></p>
+  <% end %>
+<% elsif issue.cosmosys_poris? %>
   <div class="box cosmosys-poris-details">
     <h3><%= l(:label_cosmosys_poris_metadata) %></h3>
     <% if issue.project.csys_project_profile == 'poris' &&
